@@ -10,6 +10,11 @@
 // `format`: the value in a bubble above the handle while dragged or focused (and read out when no
 // `valueText` is given). `gradient`: a CSS gradient drawn as the whole track instead of filled and
 // empty, for values whose meaning is a colour (white balance, hue: Lights).
+//
+// A thinner slider in one app (Cadence's player language) sets these on the slider or an ancestor:
+// --slider-height (the touch target, 44px), --slider-track (16px), --slider-handle (44px tall) and
+// --slider-handle-width (4px; half of it while dragged), --slider-gap (air beside the handle, 6px),
+// --slider-inactive (the empty part, var(--secc)) and --slider-stop (the end dot, var(--primary)).
 import { computed, ref } from 'vue';
 
 const model = defineModel<number>({ required: true });
@@ -190,49 +195,49 @@ function key(e: KeyboardEvent) {
 }
 .track {
     position: relative;
-    height: 44px;
+    height: var(--slider-height, 44px);
 }
-/* 6 px of air on each side of the handle */
+/* Air on each side of the handle */
 .active,
 .inactive {
     position: absolute;
-    top: 14px;
-    height: 16px;
+    top: calc((var(--slider-height, 44px) - var(--slider-track, 16px)) / 2);
+    height: var(--slider-track, 16px);
 }
 .active {
     left: 0;
-    width: max(0px, calc(var(--f) * 100% - 6px));
-    border-radius: 8px 2px 2px 8px;
+    width: max(0px, calc(var(--f) * 100% - var(--slider-gap, 6px)));
+    border-radius: calc(var(--slider-track, 16px) / 2) 2px 2px calc(var(--slider-track, 16px) / 2);
     background: var(--primary);
 }
 .inactive {
     right: 0;
-    width: max(0px, calc((1 - var(--f)) * 100% - 6px));
-    border-radius: 2px 8px 8px 2px;
-    background: var(--secc);
+    width: max(0px, calc((1 - var(--f)) * 100% - var(--slider-gap, 6px)));
+    border-radius: 2px calc(var(--slider-track, 16px) / 2) calc(var(--slider-track, 16px) / 2) 2px;
+    background: var(--slider-inactive, var(--secc));
 }
 .stop {
     position: absolute;
-    top: 20px;
-    right: 6px;
+    top: calc((var(--slider-height, 44px) - 4px) / 2);
+    right: calc((var(--slider-track, 16px) - 4px) / 2);
     width: 4px;
     height: 4px;
     border-radius: 50%;
-    background: var(--primary);
+    background: var(--slider-stop, var(--primary));
 }
 .handle {
     position: absolute;
-    top: 0;
+    top: calc((var(--slider-height, 44px) - var(--slider-handle, 44px)) / 2);
     left: calc(var(--f) * 100%);
-    width: 4px;
-    height: 44px;
+    width: var(--slider-handle-width, 4px);
+    height: var(--slider-handle, 44px);
     translate: -50% 0;
     border-radius: 2px;
     background: var(--primary);
     outline: none;
 }
 .dragging .handle {
-    width: 2px;
+    width: calc(var(--slider-handle-width, 4px) / 2);
 }
 .handle:focus-visible {
     outline: 3px solid var(--primary);
@@ -240,11 +245,11 @@ function key(e: KeyboardEvent) {
 }
 .full {
     position: absolute;
-    top: 14px;
+    top: calc((var(--slider-height, 44px) - var(--slider-track, 16px)) / 2);
     left: 0;
     right: 0;
-    height: 16px;
-    border-radius: 8px;
+    height: var(--slider-track, 16px);
+    border-radius: calc(var(--slider-track, 16px) / 2);
     box-shadow: inset 0 0 0 1px var(--outline-v);
 }
 /* On a gradient the handle needs a ring of the surface to read against any colour */
@@ -277,7 +282,10 @@ function key(e: KeyboardEvent) {
 }
 @media (prefers-reduced-motion: no-preference) {
     .handle {
-        transition: width 0.15s var(--ease);
+        transition:
+            width 0.15s var(--ease),
+            height 0.15s var(--ease),
+            top 0.15s var(--ease);
     }
     .bubble {
         transition:

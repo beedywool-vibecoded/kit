@@ -13,7 +13,10 @@ const SECRET_KEY = 'a'.repeat(64);
 interface Status {
     nextcloud?: unknown;
     drive: { configured: boolean; account: { email: string; error: string | null } | null };
-    telegram: { configured: boolean; account: { name: string; phone: string; error: string | null } | null };
+    telegram: {
+        configured: boolean;
+        account: { name: string; phone: string; channel?: string; error: string | null } | null;
+    };
 }
 
 let t: Awaited<ReturnType<typeof startApp>>;
@@ -206,4 +209,20 @@ test('each account sees only its own connections', async () => {
     const theirs = await status(friend);
     assert.equal(theirs.telegram.account, null);
     assert.equal(theirs.drive.account, null);
+});
+
+test('Telegram with channel: false: signing in makes no channel (an app keeping its files elsewhere)', async () => {
+    const { configureTelegram } = await import('../src/storage/telegram.ts');
+    await configureTelegram({ channel: false });
+    try {
+        const before = tg.channels.size;
+        await post(admin, '/storage/telegram/code', { phone: '+15550001111' });
+        const done = await post(admin, '/storage/telegram/signin', { code: '12345' });
+        assert.equal(((await done.json()) as { step: string }).step, 'done');
+        assert.equal(tg.channels.size, before);
+        assert.equal((await status(admin)).telegram.account?.channel, '');
+        await post(admin, '/storage/telegram/disconnect');
+    } finally {
+        await configureTelegram({ channel: true });
+    }
 });

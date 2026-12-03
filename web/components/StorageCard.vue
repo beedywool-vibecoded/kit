@@ -8,7 +8,8 @@
 // - `askDisconnect`: replaces the confirmation (Verse's dialog asking whether to keep the files);
 // - `favorite`: shows "New files go to" once two are connected (a server keeping a favorite);
 // - `icons`: a provider's own icon in every state (Verse's Drive keeps its drive, filled, once
-//   connected, instead of the check);
+//   connected, instead of the check), or one per state, `{ on, off }` (Cadence's cloud, then its
+//   cloud with a check once connected);
 // - CSS variables for a denser card: `--storage-row-padding` (14px 0), `--storage-row-after`
 //   (space under a connection, 0) and `--storage-text-basis` (the text's share of a row before the
 //   button goes under it, 240px; an app with short button words keeps it on the line with less);
@@ -45,7 +46,7 @@ const props = defineProps<{
     consequence?: Partial<Record<Provider, string>>;
     askDisconnect?: (provider: Provider) => void;
     favorite?: boolean;
-    icons?: Partial<Record<Provider, IconName>>;
+    icons?: Partial<Record<Provider, IconName | { on: IconName; off: IconName }>>;
 }>();
 
 const app = kitApp();
@@ -54,6 +55,13 @@ const telegramOpen = ref(false);
 const nextcloudOpen = ref(false);
 
 const ICON: Record<Provider, IconName> = { drive: 'storage', telegram: 'send', nextcloud: 'cloud' };
+
+/** A row's icon: the app's (one, or one per state), else the kit's (Drive's check once connected). */
+function iconOf(p: Provider, ok: boolean): IconName {
+    const own = props.icons?.[p];
+    if (own) return typeof own === 'string' ? own : ok ? own.on : own.off;
+    return p === 'drive' && ok ? 'done' : ICON[p];
+}
 
 type Account = DriveConnection | TelegramConnection | NextcloudConnection;
 
@@ -135,13 +143,7 @@ async function choose(v: Provider) {
         <slot name="intro" :linked="linked" />
         <div v-for="r in rows" :key="r.id" class="conn">
             <div class="setting">
-                <Icon
-                    :name="icons?.[r.id] ?? (r.id === 'drive' && r.ok ? 'done' : ICON[r.id])"
-                    :size="22"
-                    :filled="r.ok"
-                    class="lead"
-                    :class="{ on: r.ok }"
-                />
+                <Icon :name="iconOf(r.id, r.ok)" :size="22" :filled="r.ok" class="lead" :class="{ on: r.ok }" />
                 <div class="grow">
                     <div>{{ PROVIDER_NAME[r.id] }}</div>
                     <div v-if="!r.configured" class="muted small">{{ kt('storageNotSetUp') }}</div>

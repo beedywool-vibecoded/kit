@@ -75,8 +75,16 @@ if (process.env.TELEGRAM_FAKE === '1' && devAllowed()) {
     console.warn('telegram: TELEGRAM_FAKE=1, a fake Telegram answers (local testing only)');
 }
 
-/** What the app's channel says about itself in Telegram (default "<App>’s files."). */
-export async function configureTelegram(opts: { channelAbout?: () => string }) {
+// Whether signing in makes the app's private channel (an app that keeps its files elsewhere on the
+// account, Cadence's music in Saved Messages, turns it off: no channel appears in Telegram)
+let withChannel = true;
+
+/**
+ * `channelAbout`: what the app's channel says about itself in Telegram (default "<App>’s files.").
+ * `channel: false`: no channel is made at sign-in (telegramFiles() still makes one if ever called).
+ */
+export async function configureTelegram(opts: { channelAbout?: () => string; channel?: boolean }) {
+    if (opts.channel !== undefined) withChannel = opts.channel;
     if (opts.channelAbout) (await import('./gramjs.ts')).setChannelAbout(opts.channelAbout);
 }
 
@@ -296,9 +304,9 @@ export async function telegramPassword(owner: string, raw: unknown) {
 async function finishLogin(owner: string, c: TgClient, user: TgUser) {
     logins.delete(owner);
     const old = rowOf(owner);
-    let ch: TgChannel;
+    let ch: TgChannel | null = null;
     try {
-        ch = await c.channel(old && old.user_id === user.id ? knownChannel(old) : null);
+        if (withChannel) ch = await c.channel(old && old.user_id === user.id ? knownChannel(old) : null);
     } catch (e) {
         void c.close().catch(() => undefined);
         throw asFail(null, e);
@@ -317,9 +325,9 @@ async function finishLogin(owner: string, c: TgClient, user: TgUser) {
         user.username,
         user.phone,
         Date.now(),
-        ch.id,
-        ch.hash,
-        ch.title
+        ch?.id ?? null,
+        ch?.hash ?? null,
+        ch?.title ?? null
     );
     live.set(owner, { c: Promise.resolve(c), used: Date.now() });
     return { step: 'done' as const, telegram: telegramStatus(owner) };
@@ -356,7 +364,7 @@ export interface TelegramStatus {
     name: string;
     username: string;
     phone: string;
-    /** The private channel the files go in. */
+    /** The private channel the files go in ('' when the app makes none). */
     channel: string;
     error: string | null;
 }
@@ -368,7 +376,7 @@ export function telegramStatus(owner: string): TelegramStatus | null {
         name: r.name,
         username: r.username,
         phone: maskPhone(r.phone),
-        channel: r.channel_title ?? app().appName,
+        channel: r.channel_title ?? (withChannel ? app().appName : ''),
         error: r.broken ? 'Telegram ended this app’s session: connect it again.' : null,
     };
 }
