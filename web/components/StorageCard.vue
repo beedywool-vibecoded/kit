@@ -7,6 +7,11 @@
 // - `consequence`: what disconnecting means here (the confirmation's text, per provider);
 // - `askDisconnect`: replaces the confirmation (Verse's dialog asking whether to keep the files);
 // - `favorite`: shows "New files go to" once two are connected (a server keeping a favorite);
+// - `icons`: a provider's own icon in every state (Verse's Drive keeps its drive, filled, once
+//   connected, instead of the check);
+// - CSS variables for a denser card: `--storage-row-padding` (14px 0), `--storage-row-after`
+//   (space under a connection, 0) and `--storage-text-basis` (the text's share of a row before the
+//   button goes under it, 240px; an app with short button words keeps it on the line with less);
 // - slots: `#intro` above the rows, `#row="{ provider, account }"` under a connected row (a sync
 //   line, the space used), `#after` below them (usage tiles, restore, move songs).
 import { computed, onMounted, ref } from 'vue';
@@ -40,6 +45,7 @@ const props = defineProps<{
     consequence?: Partial<Record<Provider, string>>;
     askDisconnect?: (provider: Provider) => void;
     favorite?: boolean;
+    icons?: Partial<Record<Provider, IconName>>;
 }>();
 
 const app = kitApp();
@@ -130,7 +136,7 @@ async function choose(v: Provider) {
         <div v-for="r in rows" :key="r.id" class="conn">
             <div class="setting">
                 <Icon
-                    :name="r.id === 'drive' && r.ok ? 'done' : ICON[r.id]"
+                    :name="icons?.[r.id] ?? (r.id === 'drive' && r.ok ? 'done' : ICON[r.id])"
                     :size="22"
                     :filled="r.ok"
                     class="lead"
@@ -206,6 +212,7 @@ async function choose(v: Provider) {
     display: flex;
     flex-direction: column;
     gap: 8px;
+    padding-bottom: var(--storage-row-after, 0);
 }
 /* A rule between the rows, never above the first one */
 .conn + .conn,
@@ -216,11 +223,11 @@ async function choose(v: Provider) {
     display: flex;
     align-items: center;
     gap: 16px;
-    padding: 14px 0;
+    padding: var(--storage-row-padding, 14px 0);
     flex-wrap: wrap;
 }
 .setting > .grow {
-    flex: 1 1 240px;
+    flex: 1 1 var(--storage-text-basis, 240px);
     min-width: 0;
 }
 .lead {

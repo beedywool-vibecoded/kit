@@ -12,21 +12,22 @@ adopting it in an app: [CLAUDE.md](CLAUDE.md).
 
 ## What's inside
 
-| Path                     | What                                                                                            |
-| ------------------------ | ----------------------------------------------------------------------------------------------- |
-| `web/index.ts`           | The install (`app.use(kit, …)`) and the config types                                            |
-| `web/components/`        | Every shared component: shell, dialogs, menus, fields, folding, loaders, player, upload queue…  |
-| `web/lib/`               | One module per concern: api, theme, motion, kitText (every word), push, app lock, storage…      |
-| `web/styles.css`         | Tokens, the M3 roles' baseline, every shared class                                              |
-| `web/fonts/`             | Google Sans Flex (bundled by Vite from styles.css) and the kit's base icon subset               |
-| `web/public/sw-kit.js`   | The service worker engine; the app's `public/sw.js` only holds its settings                     |
-| `web/vite.js`            | The Vite plugin: serves and emits `/sw-kit.js`, keeps the kit out of dependency pre-bundling    |
-| `server/src/`            | The server's parts, TypeScript; shipped built as `dist/server`                                  |
-| `config/`                | The ESLint and Prettier configs every app uses                                                  |
-| `tools/build-icons.sh`   | Builds the app's icon font subset from the kit's names and the app's                            |
-| `tools/jumpscan.mjs`…    | Jump scan and alignment check engines (the app keeps `tools/scan.config.mjs`), badge, glyph     |
-| `tools/readme-assets.py` | README banner, sections and screenshots from the app's `tools/readme-assets.json` (Go apps too) |
-| `demo/`                  | A small app showing every component (not published)                                             |
+| Path                        | What                                                                                            |
+| --------------------------- | ----------------------------------------------------------------------------------------------- |
+| `web/index.ts`              | The install (`app.use(kit, …)`) and the config types                                            |
+| `web/components/`           | Every shared component: shell, dialogs, menus, fields, folding, loaders, player, upload queue…  |
+| `web/lib/`                  | One module per concern: api, theme, motion, kitText (every word), push, app lock, storage…      |
+| `web/styles.css`            | Tokens, the M3 roles' baseline, every shared class                                              |
+| `web/fonts/`                | Google Sans Flex (bundled by Vite from styles.css) and the kit's base icon subset               |
+| `web/public/sw-kit.js`      | The service worker engine; the app's `public/sw.js` only holds its settings                     |
+| `web/vite.js`               | The Vite plugin: serves and emits `/sw-kit.js`, keeps the kit out of dependency pre-bundling    |
+| `server/src/`               | The server's parts, TypeScript; shipped built as `dist/server`                                  |
+| `config/`                   | The ESLint and Prettier configs every app uses                                                  |
+| `tools/node-test-hooks.mjs` | Lets an app's node tests load the kit's lib modules from `node_modules`                         |
+| `tools/build-icons.sh`      | Builds the app's icon font subset from the kit's names and the app's                            |
+| `tools/jumpscan.mjs`…       | Jump scan and alignment check engines (the app keeps `tools/scan.config.mjs`), badge, glyph     |
+| `tools/readme-assets.py`    | README banner, sections and screenshots from the app's `tools/readme-assets.json` (Go apps too) |
+| `demo/`                     | A small app showing every component (not published)                                             |
 
 ## Adopting it in an app
 
@@ -34,7 +35,7 @@ Each release (a `v*` tag) attaches `beedywool-kit-<version>.tgz` to its GitHub r
 (`.github/workflows/release.yml`). In both `web/package.json` and `server/package.json`:
 
 ```json
-"@beedywool/kit": "https://github.com/beedywool-vibecoded/kit/releases/download/v0.1.1/beedywool-kit-0.1.1.tgz"
+"@beedywool/kit": "https://github.com/beedywool-vibecoded/kit/releases/download/v0.1.2/beedywool-kit-0.1.2.tgz"
 ```
 
 No git needed in the Docker build, nothing built is committed here.
@@ -91,6 +92,10 @@ importScripts('/sw-kit.js');
 Then import by path: `import M3Dialog from '@beedywool/kit/components/M3Dialog.vue'`,
 `import { toast } from '@beedywool/kit/lib/ui'`. Add `"icons": "sh node_modules/@beedywool/kit/tools/build-icons.sh"`
 to `web/package.json` and run it after adding an icon.
+
+Node won't strip types inside `node_modules`, so an app's node test that loads a kit lib module
+(directly, or through the app's own code) runs with the kit's hook:
+`"test": "node --import @beedywool/kit/tools/node-test-hooks.mjs --test 'src/**/*.test.ts'"`.
 
 ### Server
 
