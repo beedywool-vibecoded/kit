@@ -265,12 +265,16 @@ async function dialogStillOpen(p) {
     if (!(await p.locator('dialog[open]').count())) throw new Error('Escape closed the dialog too');
 }
 
-// The app's scenarios: { name, path (string, or a function read when the scenario starts), run(page),
-// phoneOnly?, opt? (runs with --<opt>), selftest?, timeoutMs? }
+// The app's scenarios: { name, path (string, or a function of setup()'s state read when the scenario
+// starts; null skips it), run(page), phoneOnly?, opt? (runs with --<opt>), selftest?, timeoutMs?,
+// enter?(context, state) and leave?(context, state) around it (Frames: another account for one page) }.
+// `context(context, state)`, when given, prepares each browser context (Frames: a cookie choosing the
+// sample account).
 const {
     scenarios: SCENARIOS,
     setup,
     cleanup,
+    context: prepareContext,
 } = config.jumpscan({ BASE, wait, settle, click, snap, closeDialog, dialogStillOpen });
 
 // A scenario never takes this long; past it, it's stuck and the scan moves on
@@ -301,9 +305,13 @@ async function main() {
         });
         if (SHOTS) mkdirSync(SHOTS, { recursive: true });
         await ctx.addInitScript(probe);
+        await prepareContext?.(ctx, state);
         for (const s of SCENARIOS) {
             if (ONLY ? !ONLY.includes(s.name) : s.selftest || (s.opt && !args.includes(`--${s.opt}`))) continue;
             if (s.phoneOnly && !phone) continue;
+            const path = typeof s.path === 'function' ? s.path(state) : s.path;
+            if (path == null) continue;
+            await s.enter?.(ctx, state);
             const page = await ctx.newPage();
             page.setDefaultTimeout(5000);
             page.setDefaultNavigationTimeout(15000);
@@ -320,9 +328,7 @@ async function main() {
             page.on('pageerror', (e) => errors.push(e.message));
             let failed = '';
             try {
-                await page.goto(BASE + (typeof s.path === 'function' ? s.path() : s.path), {
-                    waitUntil: 'load',
-                });
+                await page.goto(BASE + path, { waitUntil: 'load' });
                 await page.evaluate(() => {
                     window.__sampling = true;
                 });
@@ -371,6 +377,7 @@ async function main() {
                 await page.screenshot({ path: join(SHOTS, `${s.name}-${width}.png`) }).catch(() => {});
             }
             await withTimeout(page.close(), 10000, 'closing the page').catch(() => {});
+            await s.leave?.(ctx, state);
         }
         await ctx.close();
     }

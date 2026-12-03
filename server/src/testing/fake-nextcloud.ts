@@ -1,6 +1,7 @@
 // A stand-in for a Nextcloud server in tests: Login Flow v2 (the flow, its poll, a grant the test
 // gives in place of the person), the current user (OCS), app password deletion, and a tiny WebDAV
-// (MKCOL, PUT, GET with Range, DELETE of files and folders, PROPFIND depth 1) checked against the app
+// (MKCOL, PUT, GET with Range, DELETE of files and folders, PROPFIND depth 1, and chunked upload v2
+// with its 5 MiB minimum and MOVE, as the media pipeline sends big files) checked against the app
 // password. `full` answers 507 to uploads. Nothing here reaches a real Nextcloud.
 import { createServer, type Server } from 'node:http';
 import { randomBytes } from 'node:crypto';
@@ -20,7 +21,11 @@ export async function fakeNextcloud(
     const revoked: string[] = [];
     const folders = new Set<string>();
     const files = new Map<string, Buffer>();
-    const state = { full: false, received: [] as Buffer[] };
+    /** Chunked uploads under way (remote.php/dav/uploads): where each goes and its chunks */
+    const uploads = new Map<string, { dest: string; chunks: Map<string, Buffer> }>();
+    /** `chunkSizes`: the chunks of each chunked upload once moved in place, in order */
+    const state = { full: false, received: [] as Buffer[], chunkSizes: [] as number[][] };
+    const MIN = 5 * 1024 * 1024;
     let base = '';
 
     const authed = (h: string | undefined) => {
@@ -66,6 +71,50 @@ export async function fakeNextcloud(
                 return json(200, { ocs: { data: [] } });
             }
             return json(404, {});
+        }
+        // Chunked upload v2: MKCOL a folder (Destination: the file), PUT numbered chunks, MOVE .file
+        const uploadsRoot = `/remote.php/dav/uploads/${user.id}/`;
+        if (p.startsWith(uploadsRoot)) {
+            if (!authed(req.headers.authorization)) return json(401, {});
+            const filesRoot = `/remote.php/dav/files/${user.id}/`;
+            const destOf = () => {
+                const d = req.headers.destination;
+                return typeof d === 'string' ? decodeURIComponent(new URL(d).pathname).slice(filesRoot.length) : '';
+            };
+            const send = (status: number) => ((res.statusCode = status), res.end());
+            const [dir = '', name] = p.slice(uploadsRoot.length).split('/');
+            if (req.method === 'MKCOL' && !name) {
+                if (state.full) return send(507);
+                uploads.set(dir, { dest: destOf(), chunks: new Map() });
+                return send(201);
+            }
+            const up = uploads.get(dir);
+            if (!up) return send(404);
+            if (req.method === 'PUT' && name) {
+                if (state.full) return send(507);
+                if (!/^\d+$/.test(name) || Number(name) < 1 || Number(name) > 10000) return send(400);
+                up.chunks.set(name, body);
+                state.received.push(body);
+                return send(201);
+            }
+            if (req.method === 'MOVE' && name === '.file') {
+                const dest = destOf();
+                if (dest !== up.dest) return send(400);
+                const folder = dest.replace(/[^/]+$/, '');
+                if (folder && !folders.has(folder)) return send(409);
+                const names = [...up.chunks.keys()].sort((a, b) => Number(a) - Number(b));
+                const parts = names.map((n) => up.chunks.get(n)!);
+                // Every chunk but the last: 5 MiB at least
+                if (parts.slice(0, -1).some((c) => c.length < MIN)) return send(400);
+                const whole = Buffer.concat(parts);
+                if (Number(req.headers['oc-total-length']) !== whole.length) return send(400);
+                files.set(dest, whole);
+                state.chunkSizes.push(parts.map((c) => c.length));
+                uploads.delete(dir);
+                return send(201);
+            }
+            if (req.method === 'DELETE') return send(uploads.delete(dir) ? 204 : 404);
+            return send(405);
         }
         const dav = `/remote.php/dav/files/${user.id}/`;
         if (p.startsWith(dav)) {
