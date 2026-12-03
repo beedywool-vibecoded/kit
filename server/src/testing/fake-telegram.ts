@@ -38,6 +38,10 @@ export interface FakeTelegram {
     channels: Map<string, Channel>;
     /** every part uploaded */
     received: Buffer[];
+    /** every ranged read, to check their alignment */
+    reads: { offset: number; limit: number }[];
+    /** Telegram "down": every call of a signed-in account fails until it is false again */
+    down: boolean;
 }
 
 export function fakeTelegram(accounts: Record<string, FakeAccount>): FakeTelegram {
@@ -46,6 +50,7 @@ export function fakeTelegram(accounts: Record<string, FakeAccount>): FakeTelegra
     const channels = new Map<string, Channel>();
     const parts = new Map<string, Map<number, Buffer>>();
     const received: Buffer[] = [];
+    const reads: { offset: number; limit: number }[] = [];
     let ids = 100;
 
     const create: TgFactory = async (saved) => {
@@ -54,6 +59,7 @@ export function fakeTelegram(accounts: Record<string, FakeAccount>): FakeTelegra
         const me = () => {
             const u = sessions.get(session);
             if (!u) throw rpc('AUTH_KEY_UNREGISTERED');
+            if (fake.down) throw rpc('RPC_CALL_FAIL');
             return u.id;
         };
         const own = (ch: TgChannel) => {
@@ -132,6 +138,7 @@ export function fakeTelegram(accounts: Record<string, FakeAccount>): FakeTelegra
             async readBlock(ch, msgId, offset, limit) {
                 const d = own(ch).docs.get(msgId);
                 if (!d) throw rpc('MESSAGE_ID_INVALID');
+                reads.push({ offset, limit });
                 if (offset % 4096 !== 0) throw rpc('OFFSET_INVALID');
                 if (
                     limit % 4096 !== 0 ||
@@ -161,5 +168,6 @@ export function fakeTelegram(accounts: Record<string, FakeAccount>): FakeTelegra
         return client;
     };
 
-    return { create, sessions, loggedOut, channels, received };
+    const fake: FakeTelegram = { create, sessions, loggedOut, channels, received, reads, down: false };
+    return fake;
 }

@@ -122,6 +122,10 @@ listen();
 Environment variables have plain names (`SSO_ISSUER`, `ADMINS`, `STORAGE_SECRET_KEY`…); an app's
 old ones still work as a fallback (`envPrefix: 'LOCK_'`, `configureSecret({ oldEnvVars: [...] })`).
 Parcel and Lock keep their own push subscriptions with `usePushStore()`.
+An app whose Google client already lists an older consent address keeps it:
+`storageRouter({ driveCallback: '/api/media/drive/callback' })`, served with the router's
+`driveCallback` handler behind sign-in (Stash). `/api/admin` comes after the app's `before`
+middlewares, so an app closing its API for a while (Stash's schedule) closes it too.
 
 ### Lint and format
 

@@ -82,9 +82,10 @@ export function createServer(opts: ServerOptions) {
         app.post('/auth/exchange', exchangeCode);
         app.get('/auth/dev/as', devAs);
         app.post('/api/logout', logout);
-        app.use('/api/admin', requireAuth, adminRouter(opts.admin));
     }
     for (const mw of opts.before ?? []) app.use('/api', mw);
+    // After the app's own checks: an app closing its API for a while (Stash's schedule) closes this too
+    if (opts.auth !== false) app.use('/api/admin', requireAuth, adminRouter(opts.admin));
     if (opts.push) app.use('/api/push', requireAuth, opts.push);
     if (opts.storage) app.use('/api/storage', requireAuth, ...[opts.storage].flat());
     opts.routes(app, requireAuth);

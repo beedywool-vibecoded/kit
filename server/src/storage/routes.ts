@@ -19,7 +19,7 @@
 // An app adds its own routes (a favorite, the space used, sync now) in a router passed after this
 // one to createServer({ storage: [storageRouter(), mine] }).
 import { randomBytes, timingSafeEqual } from 'node:crypto';
-import { Router, type Request, type Response } from 'express';
+import { Router, type Request, type RequestHandler, type Response } from 'express';
 import { env } from '../config.ts';
 import { fail } from '../fail.ts';
 import { mac } from './secret.ts';
@@ -59,6 +59,12 @@ export interface StorageOptions {
      * app put there (it still can, the connection is alive). Then the app forgets its caches.
      */
     onDisconnect?: (owner: string, provider: Provider, keepFiles: boolean) => void | Promise<void>;
+    /**
+     * The address Google sends the consent back to, when the app's Google client already lists
+     * another one than /api/storage/drive/callback (Stash: /api/media/drive/callback). The app then
+     * serves that path with the router's `driveCallback` handler (behind sign-in).
+     */
+    driveCallback?: string;
 }
 
 // The state binds Google's answer to this account's session, and expires
@@ -84,8 +90,8 @@ function checkState(sub: string, state: unknown) {
     }
 }
 
-const redirectUri = (req: Request) =>
-    `${(env('PUBLIC_URL')?.trim() || `${req.protocol}://${req.get('host')}`).replace(/\/+$/, '')}/api/storage/drive/callback`;
+const redirectUri = (req: Request, path = '/api/storage/drive/callback') =>
+    `${(env('PUBLIC_URL')?.trim() || `${req.protocol}://${req.get('host')}`).replace(/\/+$/, '')}${path}`;
 
 /** The popup's last page: tells the app (its opener, or any of its tabs) and closes itself. */
 function callbackPage(res: Response, ok: boolean, text: string) {
@@ -105,12 +111,13 @@ function callbackPage(res: Response, ok: boolean, text: string) {
     );
 }
 
-export function storageRouter(opts: StorageOptions = {}) {
+export function storageRouter(opts: StorageOptions = {}): Router & { driveCallback: RequestHandler } {
     const offered = new Set<Provider>(opts.providers ?? ['drive', 'telegram', 'nextcloud']);
     const storage = Router();
     const keepFiles = (req: Request) => req.body?.keepFiles !== false;
     const connected = (owner: string, p: Provider) => opts.onConnect?.(owner, p);
     const extra = (owner: string, p: Provider) => opts.account?.(owner, p) ?? {};
+    const back = (req: Request) => redirectUri(req, opts.driveCallback);
 
     // Every answer is this account's own; a connection the app doesn't offer isn't there
     storage.use((req, res, next) => {
@@ -178,10 +185,11 @@ export function storageRouter(opts: StorageOptions = {}) {
 
     storage.get('/drive/connect', (req, res) => {
         if (!driveConfigured()) throw fail(404, 'Google Drive is not set up on this server.', 'drive_unconfigured');
-        res.redirect(authUrl(makeState(req.user!.sub), redirectUri(req)));
+        res.redirect(authUrl(makeState(req.user!.sub), back(req)));
     });
 
-    storage.get('/drive/callback', async (req, res) => {
+    // The consent's last stop: here, or at the app's own address (driveCallback)
+    const driveCallback: RequestHandler = async (req, res) => {
         const owner = req.user!.sub;
         let ok = false;
         let text: string;
@@ -196,7 +204,7 @@ export function storageRouter(opts: StorageOptions = {}) {
                         : 'Google Drive was not connected.'
                 );
             if (typeof req.query.code !== 'string') throw fail(400, 'Google Drive was not connected.');
-            const acc = await connectDrive(owner, req.query.code, redirectUri(req));
+            const acc = await connectDrive(owner, req.query.code, back(req));
             connected(owner, 'drive');
             ok = true;
             text = `Google Drive connected${acc.email ? ` (${acc.email})` : ''}.`;
@@ -208,7 +216,8 @@ export function storageRouter(opts: StorageOptions = {}) {
             if (!(e as { status?: number }).status) console.error(e);
         }
         callbackPage(res, ok, text);
-    });
+    };
+    storage.get('/drive/callback', driveCallback);
 
     storage.post('/drive/disconnect', async (req, res) => {
         await opts.onDisconnect?.(req.user!.sub, 'drive', keepFiles(req));
@@ -263,5 +272,5 @@ export function storageRouter(opts: StorageOptions = {}) {
         res.json({ ok: true });
     });
 
-    return storage;
+    return Object.assign(storage, { driveCallback });
 }

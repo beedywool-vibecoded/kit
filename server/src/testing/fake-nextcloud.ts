@@ -2,7 +2,8 @@
 // gives in place of the person), the current user (OCS), app password deletion, and a tiny WebDAV
 // (MKCOL, PUT, GET with Range, DELETE of files and folders, PROPFIND depth 1, and chunked upload v2
 // with its 5 MiB minimum and MOVE, as the media pipeline sends big files) checked against the app
-// password. `full` answers 507 to uploads. Nothing here reaches a real Nextcloud.
+// password. `full` answers 507 to uploads, `down` 503 to everything; `requests` lists what reached it.
+// Nothing here reaches a real Nextcloud.
 import { createServer, type Server } from 'node:http';
 import { randomBytes } from 'node:crypto';
 import type { AddressInfo } from 'node:net';
@@ -24,7 +25,13 @@ export async function fakeNextcloud(
     /** Chunked uploads under way (remote.php/dav/uploads): where each goes and its chunks */
     const uploads = new Map<string, { dest: string; chunks: Map<string, Buffer> }>();
     /** `chunkSizes`: the chunks of each chunked upload once moved in place, in order */
-    const state = { full: false, received: [] as Buffer[], chunkSizes: [] as number[][] };
+    const state = {
+        full: false,
+        down: false,
+        requests: [] as string[],
+        received: [] as Buffer[],
+        chunkSizes: [] as number[][],
+    };
     const MIN = 5 * 1024 * 1024;
     let base = '';
 
@@ -45,6 +52,8 @@ export async function fakeNextcloud(
         };
         let body = Buffer.alloc(0);
         for await (const c of req) body = Buffer.concat([body, c as Buffer]);
+        state.requests.push(`${req.method} ${p}`);
+        if (state.down) return json(503, {});
 
         if (p === '/index.php/login/v2' && req.method === 'POST') {
             const token = randomBytes(16).toString('hex');

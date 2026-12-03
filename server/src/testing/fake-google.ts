@@ -3,6 +3,7 @@
 // /revoke, and Drive as the kit uses it: about, folders by name under a parent, the files of a folder,
 // resumable uploads (new files, and updates in place that may move a file), downloads and deletes.
 // Nothing here reaches Google.
+import assert from 'node:assert/strict';
 import { createServer, type Server } from 'node:http';
 import { randomBytes } from 'node:crypto';
 import type { AddressInfo } from 'node:net';
@@ -36,12 +37,18 @@ export async function fakeGoogle(clientId = 'test-client', clientSecret = 'test-
             remove: string | null;
             type: string;
             total: number;
+            /** pieces taken so far (an upload sent in several ranged PUTs, as the media pipeline does) */
+            parts: Buffer[];
+            got: number;
         }
     >();
     /** Each file Drive took: its name, and whether it updated an existing file */
     const puts: { name: string; update: boolean }[] = [];
-    /** The next uploads to answer 503 (a Drive having a bad moment) */
-    const failNext = { put: 0 };
+    /**
+     * The next uploads to answer 503 (a Drive having a bad moment); `start`: the next uploads refused
+     * when they open, as a full Drive does (403 storageQuotaExceeded)
+     */
+    const failNext = { put: 0, start: 0 };
     /** every byte Drive was sent */
     const received: Buffer[] = [];
     let n = 0;
@@ -176,6 +183,10 @@ export async function fakeGoogle(clientId = 'test-client', clientSecret = 'test-
             };
             const target = up[1] ? files.get(decodeURIComponent(up[1])) : undefined;
             if (up[1] && !target) return json(404, {});
+            if (failNext.start) {
+                failNext.start--;
+                return json(403, { error: { code: 403, errors: [{ reason: 'storageQuotaExceeded' }] } });
+            }
             const sid = `s${++n}`;
             sessions.set(sid, {
                 fileId: target?.id ?? null,
@@ -185,6 +196,8 @@ export async function fakeGoogle(clientId = 'test-client', clientSecret = 'test-
                 remove: url.searchParams.get('removeParents'),
                 type: String(req.headers['x-upload-content-type'] ?? meta.mimeType ?? 'application/octet-stream'),
                 total: Number(req.headers['x-upload-content-length']),
+                parts: [],
+                got: 0,
             });
             res.statusCode = 200;
             res.setHeader('location', `${base}/upload/drive/v3/files?uploadType=resumable&upload_id=${sid}`);
@@ -198,10 +211,28 @@ export async function fakeGoogle(clientId = 'test-client', clientSecret = 'test-
                 failNext.put--;
                 return json(503, {});
             }
-            const data = await readBody();
-            if (data.length !== s.total) return json(400, {});
+            let data = await readBody();
+            // A piece of a resumable upload ("bytes 0-262143/1000000"): in order, whole 256 KiB units
+            // but the last; Drive answers 308 until it has everything
+            const range = /^bytes (\d+)-(\d+)\/(\d+)$/.exec(String(req.headers['content-range'] ?? ''));
+            if (range) {
+                const start = Number(range[1]);
+                assert.equal(Number(range[3]), s.total);
+                assert.equal(start, s.got, 'pieces arrive in order');
+                assert.equal(Number(range[2]) - start + 1, data.length);
+                if (start + data.length < s.total) assert.equal(data.length % (256 * 1024), 0, 'whole 256 KiB units');
+                received.push(data);
+                s.parts.push(data);
+                s.got += data.length;
+                if (s.got < s.total) {
+                    res.statusCode = 308;
+                    res.setHeader('range', `bytes=0-${s.got - 1}`);
+                    return res.end();
+                }
+                data = Buffer.concat(s.parts);
+            } else if (data.length !== s.total) return json(400, {});
+            else received.push(data);
             sessions.delete(sid);
-            received.push(data);
             puts.push({ name: s.name, update: Boolean(s.fileId) });
             if (s.fileId) {
                 const f = files.get(s.fileId)!;
@@ -243,7 +274,16 @@ export async function fakeGoogle(clientId = 'test-client', clientSecret = 'test-
                 if (add) f.parents = [...f.parents.filter((p) => !remove.includes(p)), add];
                 return json(200, { id: f.id });
             }
-            if (url.searchParams.get('alt') === 'media') return res.end(f.data);
+            if (url.searchParams.get('alt') === 'media') {
+                // A byte range of the file (the media pipeline reads chunks), or all of it
+                const want = /^bytes=(\d+)-(\d+)$/.exec(String(req.headers.range ?? ''));
+                if (!want) return res.end(f.data);
+                const a = Number(want[1]);
+                const b = Math.min(Number(want[2]), f.data.length - 1);
+                res.statusCode = 206;
+                res.setHeader('content-range', `bytes ${a}-${b}/${f.data.length}`);
+                return res.end(f.data.subarray(a, b + 1));
+            }
             return json(200, { id: f.id, name: f.name, parents: f.parents, trashed: f.trashed });
         }
         json(404, {});
