@@ -2,14 +2,16 @@
 // alpha and paints it white, so it is the favicon's glyph alone, white on transparent, cropped to
 // fill the icon (a full-colour icon would show as a white blob). The Launcher shows it for this
 // app's notifications (launcher docs/notifications.md).
-// Run after build-app-icons.mjs: node tools/build-badge.mjs
+// Shipped in the kit; run from the app's repo root after its build-app-icons.mjs:
+//   node node_modules/@beedywool/kit/tools/build-badge.mjs [app root]
 import { readFileSync, writeFileSync, mkdtempSync } from 'node:fs';
 import { execFileSync } from 'node:child_process';
-import { join } from 'node:path';
+import { join, resolve } from 'node:path';
 import { tmpdir } from 'node:os';
 import { createRequire } from 'node:module';
 
-const root = join(import.meta.dirname, '..');
+// The app's repo root (its web/public holds the favicon and gets the badge), not the kit's folder
+const root = resolve(process.argv[2] ?? process.cwd());
 const pub = join(root, 'web/public');
 const fav = readFileSync(join(pub, 'favicon.svg'), 'utf8');
 // Everything but the 12-wave shape (the first path), in white

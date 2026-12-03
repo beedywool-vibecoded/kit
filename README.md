@@ -34,7 +34,7 @@ Each release (a `v*` tag) attaches `beedywool-kit-<version>.tgz` to its GitHub r
 (`.github/workflows/release.yml`). In both `web/package.json` and `server/package.json`:
 
 ```json
-"@beedywool/kit": "https://github.com/beedywool-vibecoded/kit/releases/download/v0.1.0/beedywool-kit-0.1.0.tgz"
+"@beedywool/kit": "https://github.com/beedywool-vibecoded/kit/releases/download/v0.1.1/beedywool-kit-0.1.1.tgz"
 ```
 
 No git needed in the Docker build, nothing built is committed here.
