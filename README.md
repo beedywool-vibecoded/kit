@@ -1,31 +1,45 @@
 # @beedywool/kit
 
-The shared look and pieces of the beedywool apps (Vue 3 + Vite PWAs): components, lib modules,
-styles, fonts, the service worker engine and the icon tool. Shipped as **source**: each app's Vite
-compiles the `.vue` and `.ts` files, so there is no build step for the web part.
+The shared look and pieces of the beedywool apps (Vue 3 + Vite PWAs with an Express server):
+components, lib modules, styles, fonts, the service worker engine, the server's parts (sign-in,
+headers, push, storage connections, media), the lint and format configs and the tools. The web part
+ships as **source** (each app's Vite compiles the `.vue` and `.ts` files); the server part ships as
+built JavaScript with types (`dist/server`, built by `npm pack`), because Node won't strip types
+inside `node_modules`.
 
 The rules every piece follows are in [docs/design.md](docs/design.md). Working on the kit, or
 adopting it in an app: [CLAUDE.md](CLAUDE.md).
 
 ## What's inside
 
-| Path                   | What                                                                                           |
-| ---------------------- | ---------------------------------------------------------------------------------------------- |
-| `web/index.ts`         | The install (`app.use(kit, …)`) and the config types                                           |
-| `web/components/`      | Every shared component: shell, dialogs, menus, fields, folding, loaders, player, upload queue… |
-| `web/lib/`             | One module per concern: api, theme, motion, kitText (every word), push, app lock, storage…     |
-| `web/styles.css`       | Tokens, the M3 roles' baseline, every shared class                                             |
-| `web/fonts/`           | Google Sans Flex (bundled by Vite from styles.css) and the kit's base icon subset              |
-| `web/public/sw-kit.js` | The service worker engine; the app's `public/sw.js` only holds its settings                    |
-| `web/vite.js`          | The Vite plugin: serves and emits `/sw-kit.js`, keeps the kit out of dependency pre-bundling   |
-| `tools/build-icons.sh` | Builds the app's icon font subset from the kit's names and the app's                           |
-| `demo/`                | A small app showing every component (not published)                                            |
+| Path                     | What                                                                                            |
+| ------------------------ | ----------------------------------------------------------------------------------------------- |
+| `web/index.ts`           | The install (`app.use(kit, …)`) and the config types                                            |
+| `web/components/`        | Every shared component: shell, dialogs, menus, fields, folding, loaders, player, upload queue…  |
+| `web/lib/`               | One module per concern: api, theme, motion, kitText (every word), push, app lock, storage…      |
+| `web/styles.css`         | Tokens, the M3 roles' baseline, every shared class                                              |
+| `web/fonts/`             | Google Sans Flex (bundled by Vite from styles.css) and the kit's base icon subset               |
+| `web/public/sw-kit.js`   | The service worker engine; the app's `public/sw.js` only holds its settings                     |
+| `web/vite.js`            | The Vite plugin: serves and emits `/sw-kit.js`, keeps the kit out of dependency pre-bundling    |
+| `server/src/`            | The server's parts, TypeScript; shipped built as `dist/server`                                  |
+| `config/`                | The ESLint and Prettier configs every app uses                                                  |
+| `tools/build-icons.sh`   | Builds the app's icon font subset from the kit's names and the app's                            |
+| `tools/jumpscan.mjs`…    | Jump scan and alignment check engines (the app keeps `tools/scan.config.mjs`), badge, glyph     |
+| `tools/readme-assets.py` | README banner, sections and screenshots from the app's `tools/readme-assets.json` (Go apps too) |
+| `demo/`                  | A small app showing every component (not published)                                             |
 
 ## Adopting it in an app
 
-```sh
-npm install github:beedywool-vibecoded/kit#v0.1.0
+Each release (a `v*` tag) attaches `beedywool-kit-<version>.tgz` to its GitHub release
+(`.github/workflows/release.yml`). In both `web/package.json` and `server/package.json`:
+
+```json
+"@beedywool/kit": "https://github.com/beedywool-vibecoded/kit/releases/download/v0.1.0/beedywool-kit-0.1.0.tgz"
 ```
+
+No git needed in the Docker build, nothing built is committed here.
+
+### Web
 
 `web/vite.config.ts`:
 
@@ -78,11 +92,45 @@ Then import by path: `import M3Dialog from '@beedywool/kit/components/M3Dialog.v
 `import { toast } from '@beedywool/kit/lib/ui'`. Add `"icons": "sh node_modules/@beedywool/kit/tools/build-icons.sh"`
 to `web/package.json` and run it after adding an icon.
 
+### Server
+
+```ts
+// server/src/app.ts: first import of index.ts and the tests
+import { defineApp } from '@beedywool/kit/server';
+export const APP = defineApp({ appId: 'parcel', appName: 'Parcel', port: 8086 });
+
+// server/src/index.ts
+import './app.ts';
+import { createServer } from '@beedywool/kit/server';
+import { notifyRouter } from '@beedywool/kit/server/notify'; // optional: push (add web-push)
+import { storageRouter } from '@beedywool/kit/server/storage'; // optional: connections
+
+const { listen } = createServer({
+    permissions: { camera: true },
+    push: notifyRouter(),
+    storage: storageRouter(),
+    routes: (app, requireAuth) => app.use('/api/items', requireAuth, items),
+});
+listen();
+```
+
+Environment variables have plain names (`SSO_ISSUER`, `ADMINS`, `STORAGE_SECRET_KEY`…); an app's
+old ones still work as a fallback (`envPrefix: 'LOCK_'`, `configureSecret({ oldEnvVars: [...] })`).
+Parcel and Lock keep their own push subscriptions with `usePushStore()`.
+
+### Lint and format
+
+`eslint.config.mjs`: `import config from '@beedywool/kit/eslint'; export default config();`
+(`config({ ignores: [...] })` for what the app vendors). `.prettierrc.json`: `"@beedywool/kit/prettier"`.
+`.prettierignore` stays a file of the app's own (Prettier can't share it).
+
 ## Commands
 
 ```sh
 npm install                 # the kit's lint and format tools
-npm test                    # node:test, every web/lib/*.test.ts
+npm test                    # node:test, web/lib and server/test
+npm run check               # the server's types
+npm run build               # dist/server (npm pack runs it)
 npm run format:check && npm run lint
 cd demo && npm install && npm run dev      # the demo on :5173
 cd demo && npm run build                   # vue-tsc, then vite build

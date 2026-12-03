@@ -1,0 +1,14 @@
+{
+    // Node refuses to strip types inside node_modules, so the kit ships JS + .d.ts built from src/.
+    // rewriteRelativeImportExtensions turns the sources' './x.ts' imports into './x.js'.
+    "extends": "./tsconfig.json",
+    "compilerOptions": {
+        "noEmit": false,
+        "outDir": "../dist/server",
+        "rootDir": "src",
+        "declaration": true,
+        "rewriteRelativeImportExtensions": true
+    },
+    "include": ["src"],
+    "exclude": ["src/**/*.test.ts"]
+}

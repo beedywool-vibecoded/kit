@@ -40,8 +40,14 @@ files, under a name that doesn't shadow a kit file.
 - **Imports are relative** inside the kit (`./Icon.vue`, `../lib/motion`), never `@/…`. Lib files
   imported by a node test use `.ts` extensions (`./kitText.ts`); their tests import only node and
   type-only Vue, so `npm test` runs without Vue installed.
-- **Source, not built**: no build step for `web/`. `web/vite.js` is plain JavaScript (Node loads
-  Vite's config and won't strip types inside `node_modules`).
+- **Web is source, server is built**: no build step for `web/` (`web/vite.js` is plain JavaScript:
+  Node loads Vite's config and won't strip types inside `node_modules`). `server/src` is erasable
+  TypeScript with `.ts` imports, built to `dist/server` (JS + `.d.ts`) by `npm pack`; never commit
+  `dist/`. Nothing in `server/src` touches the database or the environment at import: modules read
+  `app()` (`defineApp`) when used. Push, storage and media are their own entry points, so an app
+  without them never loads web-push, telegram or undici.
+- **Environment**: plain variable names; an app's old names are a fallback only (`envPrefix`,
+  `oldEnvVars`), so no deployment breaks.
 - **Dialogs**: `M3Dialog` (floating, small and light dialogs) and `M3FullscreenDialog` (full screen on
   a phone, for big dialogs with lots of content or actions). Both, in every app; not a switch.
 - **Icons**: the kit's names are `BASE_ICONS` in `lib/icons.ts`, one `name: 'ligature',` per line
@@ -52,7 +58,7 @@ files, under a name that doesn't shadow a kit file.
 - `demo/` shows every component: add a new one to its Components (or Media) page. Before a commit:
 
 ```sh
-npm test && npm run format:check && npm run lint
+npm run check && npm test && npm run format:check && npm run lint
 cd demo && rm -rf node_modules/@beedywool/kit && npm install && npm run build
 ```
 
@@ -66,5 +72,7 @@ it), taken from the running demo at 360 px and ≈ 1200 px, light and dark, numb
 
 ## Releases
 
-The version in `package.json` is the release. Apps pin a tag; a change that needs an app to pass
-something new says so in the commit message.
+The version in `package.json` is the release: bump it, commit, tag `v<version>` and push the tag.
+`.github/workflows/release.yml` runs the checks, `npm pack` and attaches the tarball to the release;
+apps depend on that tarball's URL. A change that needs an app to pass something new says so in the
+commit message.

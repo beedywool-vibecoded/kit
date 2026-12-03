@@ -40,6 +40,10 @@
             "types": "./dist/server/storage/index.d.ts",
             "default": "./dist/server/storage/index.js"
         },
+        "./server/media": {
+            "types": "./dist/server/media/index.d.ts",
+            "default": "./dist/server/media/index.js"
+        },
         "./server/testing": {
             "types": "./dist/server/testing/index.d.ts",
             "default": "./dist/server/testing/index.js"

@@ -4,3 +4,4 @@ dist/
 # Agents' screenshots of each feature, by version (CLAUDE.md)
 screenshots/
 dist/
+*.tgz

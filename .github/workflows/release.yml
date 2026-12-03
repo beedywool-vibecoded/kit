@@ -1,0 +1,38 @@
+# A v* tag releases the kit: the tests run, `npm pack` builds dist/server (prepack) and makes the
+# tarball, and the tarball is attached to the tag's GitHub release. Apps depend on that file:
+#   "@beedywool/kit": "https://github.com/beedywool-vibecoded/kit/releases/download/v0.1.0/beedywool-kit-0.1.0.tgz"
+# No git in the apps' Docker builds, no built files committed here.
+name: Release
+
+on:
+    push:
+        tags: ['v*']
+
+permissions:
+    contents: write
+
+jobs:
+    release:
+        runs-on: ubuntu-latest
+        steps:
+            - uses: actions/checkout@v4
+            - uses: actions/setup-node@v4
+              with:
+                  node-version: 24
+                  cache: npm
+            - run: npm ci
+            - name: The tag matches package.json
+              run: test "v$(node -p "require('./package.json').version")" = "$GITHUB_REF_NAME"
+            - run: npm run check
+            - run: npm test
+            - run: npm run format:check && npm run lint
+            - name: Pack (prepack builds dist/server)
+              run: npm pack
+            - name: Attach to the release
+              env:
+                  GH_TOKEN: ${{ github.token }}
+              run: |
+                  file="beedywool-kit-${GITHUB_REF_NAME#v}.tgz"
+                  gh release view "$GITHUB_REF_NAME" >/dev/null 2>&1 \
+                      || gh release create "$GITHUB_REF_NAME" --title "$GITHUB_REF_NAME" --generate-notes
+                  gh release upload "$GITHUB_REF_NAME" "$file" --clobber
