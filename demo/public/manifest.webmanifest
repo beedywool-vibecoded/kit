@@ -1,0 +1,11 @@
+{
+    "name": "Kit demo",
+    "short_name": "Kit demo",
+    "lang": "en",
+    "id": "/",
+    "start_url": "/",
+    "scope": "/",
+    "display": "standalone",
+    "background_color": "#141218",
+    "icons": [{ "src": "/icons/icon-192.png", "sizes": "192x192", "type": "image/png" }]
+}

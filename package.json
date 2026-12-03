@@ -1,0 +1,115 @@
+{
+    "name": "@beedywool/kit",
+    "version": "0.1.0",
+    "description": "The shared look, pieces and server of the beedywool apps: Vue 3 components, lib modules, styles, fonts, service worker, Express server parts and tools.",
+    "type": "module",
+    "repository": {
+        "type": "git",
+        "url": "git+https://github.com/beedywool-vibecoded/kit.git"
+    },
+    "files": [
+        "web/",
+        "!web/**/*.test.ts",
+        "dist/",
+        "tools/",
+        "config/",
+        "docs/design.md",
+        "README.md",
+        "CLAUDE.md"
+    ],
+    "exports": {
+        ".": "./web/index.ts",
+        "./vite": {
+            "types": "./web/vite.d.ts",
+            "default": "./web/vite.js"
+        },
+        "./styles.css": "./web/styles.css",
+        "./components/*": "./web/components/*",
+        "./lib/*": "./web/lib/*.ts",
+        "./fonts/*": "./web/fonts/*",
+        "./public/*": "./web/public/*",
+        "./server": {
+            "types": "./dist/server/index.d.ts",
+            "default": "./dist/server/index.js"
+        },
+        "./server/notify": {
+            "types": "./dist/server/notify/index.d.ts",
+            "default": "./dist/server/notify/index.js"
+        },
+        "./server/storage": {
+            "types": "./dist/server/storage/index.d.ts",
+            "default": "./dist/server/storage/index.js"
+        },
+        "./server/testing": {
+            "types": "./dist/server/testing/index.d.ts",
+            "default": "./dist/server/testing/index.js"
+        },
+        "./eslint": "./config/eslint.mjs",
+        "./prettier": "./config/prettier.json",
+        "./tools/*": "./tools/*",
+        "./package.json": "./package.json"
+    },
+    "scripts": {
+        "build": "rm -rf dist && tsc -p server/tsconfig.build.json",
+        "prepack": "npm run build",
+        "check": "tsc -p server/tsconfig.json --noEmit",
+        "test": "node --test 'web/lib/*.test.ts' 'server/test/*.test.ts'",
+        "test:web": "node --test 'web/lib/*.test.ts'",
+        "test:server": "node --test 'server/test/*.test.ts'",
+        "lint": "eslint .",
+        "lint:fix": "eslint . --fix",
+        "format": "prettier --write .",
+        "format:check": "prettier --check ."
+    },
+    "peerDependencies": {
+        "vue": "^3.5.0",
+        "vue-router": "^4.6.0",
+        "vite": "^7.0.0",
+        "web-push": "^3.6.7",
+        "telegram": "^2.26.22",
+        "undici": "^7.30.0"
+    },
+    "peerDependenciesMeta": {
+        "vue": {
+            "optional": true
+        },
+        "vue-router": {
+            "optional": true
+        },
+        "vite": {
+            "optional": true
+        },
+        "web-push": {
+            "optional": true
+        },
+        "telegram": {
+            "optional": true
+        },
+        "undici": {
+            "optional": true
+        }
+    },
+    "dependencies": {
+        "@material/material-color-utilities": "^0.3.0",
+        "express": "^5.3.0"
+    },
+    "devDependencies": {
+        "@eslint/js": "^10.0.1",
+        "@types/express": "^5.0.6",
+        "@types/node": "^24.19.2",
+        "@types/web-push": "3.6.4",
+        "eslint": "^10.15.0",
+        "eslint-config-prettier": "^10.1.8",
+        "eslint-plugin-vue": "^10.12.1",
+        "globals": "^17.14.0",
+        "prettier": "^3.10.1",
+        "telegram": "2.26.22",
+        "typescript": "5.9",
+        "typescript-eslint": "^8.73.0",
+        "undici": "^7.30.2",
+        "web-push": "3.6.7"
+    },
+    "engines": {
+        "node": ">=24"
+    }
+}

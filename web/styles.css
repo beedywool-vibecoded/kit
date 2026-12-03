@@ -1,0 +1,1131 @@
+/* @beedywool/kit: the kit's styles. Tokens, fonts, M3 Expressive shapes and every shared class.
+   An app imports this once (main.ts) and keeps only its own rules in its own CSS file; it never edits
+   this one. Its @font-face for the icon font stays in the app: the subset is the app's (build-icons).
+
+   Extension points, set from the app's CSS on :root:
+   --page-gutter, --content-max      the page's side padding on a computer and its widest content
+   --shell-bottom-space              room under the last row (a docked player); --fab-room for a FAB
+   --sb, --sb-hover, --sb-active     the scrollbar thumb (a full-screen player sets its own) */
+
+/* Google Sans Flex (OFL), same self-hosted subset as the portfolio; shipped in the kit, Vite bundles it */
+@font-face {
+    font-family: 'Google Sans Flex';
+    font-style: normal;
+    font-weight: 300 700;
+    font-display: swap;
+    src: url('./fonts/google-sans-flex-latin-ext.woff2') format('woff2');
+    unicode-range:
+        U+0100-02BA, U+02BD-02C5, U+02C7-02CC, U+02CE-02D7, U+02DD-02FF, U+0304, U+0308, U+0329, U+1D00-1DBF,
+        U+1E00-1E9F, U+1EF2-1EFF, U+2020, U+20A0-20AB, U+20AD-20C4, U+2113, U+2C60-2C7F, U+A720-A7FF;
+}
+@font-face {
+    font-family: 'Google Sans Flex';
+    font-style: normal;
+    font-weight: 300 700;
+    font-display: swap;
+    src: url('./fonts/google-sans-flex-latin.woff2') format('woff2');
+    unicode-range: U+0020-007E, U+00A0-00FF, U+0152-0153, U+2013-2014, U+2018-201E, U+2022, U+2026, U+20AC, U+2122;
+}
+
+/* M3 color roles. theme.ts overwrites them from the seed color; these are the baseline
+   purple values so the first paint is already right. */
+:root {
+    color-scheme: dark;
+    --surface: #141218;
+    --scl: #1d1b20;
+    --sc: #211f26;
+    --sch: #2b2930;
+    --schh: #36343b;
+    --scc: #0f0d13;
+    --primary: #d0bcff;
+    --on-primary: #381e72;
+    --pc: #4f378b;
+    --on-pc: #eaddff;
+    --secc: #4a4458;
+    --on-secc: #e8def8;
+    --tertiary: #efb8c8;
+    --on-tertiary: #492532;
+    --tc: #633b48;
+    --on-tc: #ffd8e4;
+    --error: #f2b8b5;
+    --on-error: #601410;
+    --ec: #8c1d18;
+    --on-ec: #f9dedc;
+    --on-surface: #e6e0e9;
+    --on-sv: #cac4d0;
+    --outline: #938f99;
+    --outline-v: #49454f;
+
+    /* Resolved here, once: a dialog's own surface (a dialog opened from inside another keeps the
+       real one), and the two steps a dialog's body raises its content by. Fields and rows in a
+       dialog sit on --schh; inside a section of a dialog (already --schh) they need one more step,
+       the M3 state-layer tint of on-surface, so they never melt into it (light and dark). */
+    --dlg-surface: var(--sch);
+    --raise-1: var(--schh);
+    --raise-2: color-mix(in srgb, var(--on-surface) 7%, var(--schh));
+
+    /* Status, fixed across seeds so states always read the same */
+    --ok: #8fd694;
+    --on-ok: #0b3a12;
+    --warn: #f6c177;
+    --on-warn: #3a2600;
+    --bad: #f2b8b5;
+    --on-bad: #601410;
+
+    /* Chart series, validated for color vision deficiency on the dark surface */
+    --series-1: #9478e8;
+    --series-2: #1e9e81;
+    --series-3: #d95926;
+
+    /* Layout (AppShell): the page's side padding on a computer, its widest content, the room kept
+       under the last row for a FAB (:root.has-fab) and for anything else docked at the bottom */
+    --page-gutter: 32px;
+    --content-max: 1340px;
+    --fab-room: 72px;
+    --shell-bottom-space: 0px;
+
+    /* Scrollbar thumb: a full-screen surface with its own colors sets these on itself */
+    --sb: color-mix(in srgb, var(--on-surface) 28%, transparent);
+    --sb-hover: color-mix(in srgb, var(--on-surface) 45%, transparent);
+    --sb-active: var(--primary);
+
+    --ease: cubic-bezier(0.2, 0, 0, 1);
+    --ease-decel: cubic-bezier(0.05, 0.7, 0.1, 1);
+    --font: 'Google Sans Flex', 'Google Sans', 'Roboto Flex', system-ui, sans-serif;
+    --mono: 'Google Sans Code', ui-monospace, 'SF Mono', 'JetBrains Mono', Menlo, monospace;
+}
+:root[data-theme='light'] {
+    color-scheme: light;
+    --ok: #2e7d32;
+    --on-ok: #ffffff;
+    --warn: #8a5a00;
+    --on-warn: #ffffff;
+    --bad: #b3261e;
+    --on-bad: #ffffff;
+    --series-1: #6750a4;
+    --series-2: #008a73;
+    --series-3: #eb6834;
+}
+
+*,
+*::before,
+*::after {
+    box-sizing: border-box;
+}
+html {
+    /* Nothing slides past the screen's edge into a sideways scroll (tab and page motion) */
+    overflow-x: clip;
+    /* The scrollbar's room is always kept: nothing moves when it appears */
+    scrollbar-gutter: stable;
+    -webkit-text-size-adjust: 100%;
+    /* No blue square on tap on a phone: the M3 state layer is enough */
+    -webkit-tap-highlight-color: transparent;
+}
+a,
+button,
+input,
+label,
+[role='button'],
+[role='radio'],
+[role='option'] {
+    -webkit-tap-highlight-color: transparent;
+}
+body {
+    margin: 0;
+    min-height: 100vh;
+    background-color: var(--surface);
+    color: var(--on-surface);
+    font-family: var(--font);
+    font-size: 15px;
+    line-height: 1.45;
+}
+a {
+    color: var(--primary);
+}
+::selection {
+    background: var(--pc);
+    color: var(--on-pc);
+}
+
+/* Rows that scroll sideways (lib/hscroll.ts): no scrollbar, the hidden sides fade */
+.segmented::-webkit-scrollbar,
+.ptabs::-webkit-scrollbar,
+[data-hscroll]::-webkit-scrollbar {
+    display: none;
+}
+[data-fade='l'] {
+    -webkit-mask-image: linear-gradient(to right, transparent, #000 32px);
+    mask-image: linear-gradient(to right, transparent, #000 32px);
+}
+[data-fade='r'] {
+    -webkit-mask-image: linear-gradient(to left, transparent, #000 32px);
+    mask-image: linear-gradient(to left, transparent, #000 32px);
+}
+[data-fade='l r'] {
+    -webkit-mask-image: linear-gradient(to right, transparent, #000 32px, #000 calc(100% - 32px), transparent);
+    mask-image: linear-gradient(to right, transparent, #000 32px, #000 calc(100% - 32px), transparent);
+}
+
+/* Thin rounded scrollbars in the theme colors instead of the browser's: one pill everywhere (looks
+   4 px thin, 6 px on hover). Only with a mouse: on a touch screen, any scrollbar style turns Chrome's
+   overlay scrollbar (shown while scrolling, then gone) into a permanent bar down the side of pages and
+   dialogs */
+@media (hover: hover) and (pointer: fine) {
+    /* Firefox only: Chromium would take these standard properties over its ::-webkit-scrollbar
+       styling below and draw its own bar, arrows included */
+    @supports (-moz-appearance: none) {
+        * {
+            scrollbar-width: thin;
+            scrollbar-color: var(--sb) transparent;
+        }
+    }
+    ::-webkit-scrollbar {
+        width: 10px;
+        height: 10px;
+    }
+    /* A 3 px clear border clipped off */
+    ::-webkit-scrollbar-thumb {
+        border: 3px solid transparent;
+        border-radius: 999px;
+        background: var(--sb) padding-box;
+    }
+    ::-webkit-scrollbar-thumb:hover {
+        border-width: 2px;
+        background-color: var(--sb-hover);
+    }
+    ::-webkit-scrollbar-thumb:active {
+        background-color: var(--sb-active);
+    }
+    ::-webkit-scrollbar-track,
+    ::-webkit-scrollbar-corner {
+        background: transparent;
+    }
+    ::-webkit-scrollbar-button {
+        display: none;
+    }
+    /* Inside rounded surfaces (cards, dialogs, menus) the track stops short of the corners, so the
+       pill never pokes out of the radius */
+    .card::-webkit-scrollbar-track,
+    .card *::-webkit-scrollbar-track,
+    dialog::-webkit-scrollbar-track,
+    dialog *::-webkit-scrollbar-track,
+    .menu::-webkit-scrollbar-track {
+        margin-block: 14px;
+    }
+}
+
+/* Touch screens: a popup keeps a visible scrollbar (people need to see there is more), but its track
+   stops 28 px from the top and bottom, the radius of the card, so the bar never runs over the
+   rounded corners. Only on popups: elsewhere Chrome's overlay scrollbar is left as it is */
+@media (hover: none), (pointer: coarse) {
+    dialog::-webkit-scrollbar {
+        width: 8px;
+    }
+    dialog::-webkit-scrollbar-thumb {
+        border: 2px solid transparent;
+        border-radius: 8px;
+        background: var(--outline-v) padding-box;
+    }
+    dialog::-webkit-scrollbar-track {
+        margin-block: 28px;
+        background: transparent;
+    }
+}
+
+/* M3 plain tooltip (lib/tooltip.ts) */
+.m3-tooltip {
+    position: fixed;
+    z-index: 100;
+    max-width: 280px;
+    padding: 6px 10px;
+    border-radius: 6px;
+    background: var(--on-surface);
+    color: var(--surface);
+    font-size: 12px;
+    line-height: 1.35;
+    pointer-events: none;
+    opacity: 0;
+    translate: 0 4px;
+    transition:
+        opacity 0.15s,
+        translate 0.15s var(--ease);
+}
+.m3-tooltip.show {
+    opacity: 1;
+    translate: 0 0;
+}
+
+/* Number fields are plain text fields: no browser spinners */
+input[inputmode='numeric'] {
+    font-variant-numeric: tabular-nums;
+}
+button,
+input,
+select,
+textarea {
+    font: inherit;
+    color: inherit;
+}
+button {
+    cursor: pointer;
+}
+button:disabled {
+    cursor: default;
+    opacity: 0.5;
+}
+code,
+pre {
+    font-family: var(--mono);
+}
+:focus-visible {
+    outline: 3px solid var(--primary);
+    outline-offset: 2px;
+}
+h1,
+h2,
+h3 {
+    margin: 0;
+    font-weight: 500;
+}
+
+/* State layer: hover and press tint in the content color, like M3 */
+.st {
+    position: relative;
+    overflow: hidden;
+    isolation: isolate;
+}
+.st::after {
+    content: '';
+    position: absolute;
+    inset: 0;
+    border-radius: inherit;
+    background: currentColor;
+    opacity: 0;
+    transition: opacity 0.2s var(--ease);
+    pointer-events: none;
+}
+/* Hover with a mouse only: on a touch screen :hover sticks after the tap */
+@media (hover: hover) {
+    .st:hover:not(:disabled)::after {
+        opacity: 0.08;
+    }
+}
+.st:active:not(:disabled)::after {
+    opacity: 0.12;
+}
+
+/* Buttons */
+.btn {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 8px;
+    height: 40px;
+    padding: 0 20px;
+    border-radius: 20px;
+    border: none;
+    font-size: 14px;
+    font-weight: 600;
+    white-space: nowrap;
+    text-decoration: none;
+}
+.btn-filled {
+    background: var(--primary);
+    color: var(--on-primary);
+}
+.btn-tonal {
+    background: var(--secc);
+    color: var(--on-secc);
+}
+.btn-outlined {
+    background: transparent;
+    color: var(--primary);
+    border: 1px solid var(--outline);
+}
+.btn-text {
+    background: transparent;
+    color: var(--primary);
+    padding: 0 12px;
+}
+.btn-danger {
+    background: var(--error);
+    color: var(--on-error);
+}
+/* Connected action buttons (M3 Expressive button group): actions that belong together
+   (Extrude / Retract / Stop, Load / Unload, Previous / Next) sit 2 px apart as one shape: 8 px
+   corners inside, 20 px on the outer ends; a pressed button rounds fully. Not for a choice of
+   one option: that is .segmented. Stays on one line (its ends must stay its ends): on a narrow
+   screen it scrolls sideways like .segmented, so keep labels short. */
+.btn-group {
+    display: inline-flex;
+    align-self: flex-start;
+    gap: 2px;
+    width: fit-content;
+    max-width: 100%;
+    overflow-x: auto;
+    scrollbar-width: none;
+}
+.btn-group::-webkit-scrollbar {
+    display: none;
+}
+.btn-group > .btn {
+    flex: none;
+    border-radius: 8px;
+    padding: 0 16px;
+    transition: border-radius 0.2s var(--ease);
+}
+.btn-group > .btn:first-child {
+    border-radius: 20px 8px 8px 20px;
+}
+.btn-group > .btn:last-child {
+    border-radius: 8px 20px 20px 8px;
+}
+.btn-group > .btn:only-child {
+    border-radius: 20px;
+}
+.btn-group > .btn:active:not(:disabled) {
+    border-radius: 20px;
+}
+/* Phones: tighter buttons so a group of three usually fits a card without scrolling */
+@media (max-width: 760px) {
+    .btn-group > .btn {
+        padding: 0 12px;
+        gap: 6px;
+    }
+}
+@media (prefers-reduced-motion: reduce) {
+    .btn-group > .btn {
+        transition: none;
+    }
+}
+.btn-lg {
+    height: 48px;
+    padding: 0 28px;
+    border-radius: 24px;
+    font-size: 15px;
+}
+.icon-btn {
+    width: 40px;
+    height: 40px;
+    border-radius: 20px;
+    border: none;
+    background: transparent;
+    color: var(--on-sv);
+    display: inline-grid;
+    place-items: center;
+    flex-shrink: 0;
+}
+
+/* M3 Expressive connected button group (from Relink / VPS Admin): separate tonal segments, the
+   chosen one becomes a full primary pill */
+.segmented {
+    display: inline-flex;
+    align-self: flex-start;
+    gap: 2px;
+    width: fit-content;
+    max-width: 100%;
+    overflow-x: auto;
+    scrollbar-width: none;
+}
+.segmented > button {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    flex: none;
+    height: 40px;
+    padding: 0 16px;
+    border: none;
+    border-radius: 8px;
+    background: var(--secc);
+    color: var(--on-secc);
+    font-size: 14px;
+    font-weight: 500;
+    white-space: nowrap;
+    transition:
+        border-radius 0.2s var(--ease),
+        background 0.2s var(--ease),
+        color 0.2s var(--ease);
+}
+.segmented > button:first-of-type {
+    border-radius: 20px 8px 8px 20px;
+}
+.segmented > button:last-of-type {
+    border-radius: 8px 20px 20px 8px;
+}
+.segmented > button.on {
+    border-radius: 20px;
+    background: var(--primary);
+    color: var(--on-primary);
+}
+/* A choice not allowed (a rule that can only get stricter): visible but inert */
+.segmented > button:disabled {
+    opacity: 0.38;
+    cursor: default;
+}
+.segmented > button:disabled::after {
+    display: none;
+}
+.segmented.sm > button {
+    height: 34px;
+    padding: 0 12px;
+    font-size: 13px;
+}
+
+/* Filled tonal close button, the same on every dialog (as in Relink) */
+.close-btn {
+    position: relative;
+    flex: none;
+    width: 44px;
+    height: 44px;
+    padding: 0;
+    border: none;
+    border-radius: 50%;
+    background: var(--secc);
+    color: var(--on-secc);
+    display: inline-grid;
+    place-items: center;
+    cursor: pointer;
+}
+
+/* Links: color only, never underlined */
+a,
+a:hover {
+    text-decoration: none;
+}
+
+/* Surfaces */
+.card {
+    border-radius: 28px;
+    background: var(--sc);
+    padding: 20px 22px;
+}
+.card-head {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    margin-bottom: 12px;
+    flex-wrap: wrap;
+}
+.card-head h2 {
+    font-size: 20px;
+    flex: 1;
+}
+.chip {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    padding: 4px 10px;
+    border-radius: 8px;
+    background: var(--secc);
+    color: var(--on-secc);
+    font-size: 12px;
+    font-weight: 600;
+    white-space: nowrap;
+}
+.chip-outline {
+    background: transparent;
+    color: var(--on-sv);
+    border: 1px solid var(--outline-v);
+    font-weight: 500;
+}
+.muted {
+    color: var(--on-sv);
+}
+.small {
+    font-size: 13px;
+}
+.row {
+    display: flex;
+    align-items: center;
+    gap: 14px;
+    padding: 12px 6px;
+    border-top: 1px solid var(--sch);
+    flex-wrap: wrap;
+}
+.row:first-of-type,
+/* The card's head is a div too: the first row under it has no line either */
+.card-head + .row {
+    border-top: none;
+}
+/* A row that ends in a small control (switch, icon button, menu, chip) keeps it beside its text on
+   every width: only rows ending in text buttons may wrap them underneath */
+.row:has(> :last-child:is(.switch, .icon-btn, .menu-host, .chip)) {
+    flex-wrap: nowrap;
+}
+.row:has(> :last-child:is(.switch, .icon-btn, .menu-host, .chip)) > .grow {
+    flex: 1 1 0;
+}
+.grow {
+    flex: 1 1 220px;
+    min-width: 0;
+}
+.ellipsis {
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+.page {
+    display: flex;
+    flex-direction: column;
+    gap: 16px;
+}
+.page-title {
+    display: flex;
+    align-items: baseline;
+    gap: 12px;
+    flex-wrap: wrap;
+}
+/* The title doesn't stretch: the description stays right after it on every page */
+.page-title h1 {
+    font-size: 30px;
+    flex: 0 1 auto;
+    min-width: 0;
+}
+/* One title row on every page: the back button's icon lines up with the page's edge, the title and
+   its description share a baseline, the page's actions sit centred on the line at its end. Both are
+   centred on the title's first line (30 px × 1.45 = 43.5 px), not on the row: a control taller than
+   the line (a 56 px select) overflows it evenly instead of pulling the title down to its top */
+.page-title > .back {
+    align-self: flex-start;
+    margin-top: calc((43.5px - 40px) / 2);
+    margin-left: -8px;
+}
+.page-title > .acts {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    margin-left: auto;
+    align-self: flex-start;
+    height: 43.5px;
+}
+/* Ending on an icon button: its icon, not its 40 px circle, lines up with the page's right edge */
+.page-title > .acts:has(> :last-child:is(.icon-btn, .menu-host)) {
+    margin-right: -8px;
+}
+/* A long title (an album's name) with its description: both in `.titles`, which takes the room left
+   by the actions; on a phone the description goes under the title, and the back button and the
+   actions stay centred on the title's line, so the row never wraps */
+.page-title > .titles {
+    display: flex;
+    align-items: baseline;
+    flex-wrap: wrap;
+    column-gap: 12px;
+    /* from nothing, so a long name shortens (ellipsis) instead of pushing the actions to a new line;
+       they wrap only when fewer than 120 px would be left (many actions while choosing) */
+    flex: 1 1 0;
+    min-width: min(120px, 100%);
+}
+.page-title > .titles h1 {
+    max-width: 100%;
+}
+@media (max-width: 760px) {
+    .page-title:has(> .titles) {
+        align-items: flex-start;
+    }
+    .page-title > .titles {
+        flex-direction: column;
+        align-items: flex-start;
+    }
+}
+/* A section with tabs on the title's line, on its right, scrolling sideways inside it when they
+   don't fit */
+.page-title.tabbed {
+    flex-wrap: nowrap;
+    align-items: center;
+    min-height: 40px;
+}
+.page-title.tabbed h1 {
+    flex: none;
+}
+
+/* Text field, filled style */
+.field {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    height: 48px;
+    padding: 0 18px;
+    border-radius: 24px;
+    background: var(--sch);
+    color: var(--on-sv);
+}
+.field input {
+    border: none;
+    background: none;
+    outline: none;
+    flex: 1;
+    min-width: 0;
+    color: var(--on-surface);
+    font-size: 15px;
+}
+
+/* M3 filled text field (56 px, corners 12/12/4/4, label above the value), shared by the dialogs;
+   some components keep a local variant */
+.tf {
+    display: flex;
+    flex-direction: column;
+    justify-content: center;
+    min-width: 0;
+    min-height: 56px;
+    padding: 6px 16px;
+    border-radius: 12px 12px 4px 4px;
+    border-bottom: 2px solid var(--on-sv);
+    background: var(--sch);
+    transition: border-color 0.2s var(--ease);
+}
+.tf:focus-within {
+    border-bottom-color: var(--primary);
+}
+.tf .lbl {
+    font-size: 12px;
+    font-weight: 500;
+    color: var(--primary);
+}
+/* One short line under a field's value */
+.tf .hint {
+    margin-top: 2px;
+    font-size: 12px;
+    color: var(--on-sv);
+}
+/* A filled field may hold a few lines (a comment) */
+.tf input,
+.tf textarea {
+    width: 100%;
+    min-width: 0;
+    padding: 0;
+    border: none;
+    outline: none;
+    background: none;
+    color: var(--on-surface);
+    font-size: 15px;
+    color-scheme: inherit;
+}
+.tf textarea {
+    font: inherit;
+    font-size: 15px;
+    line-height: 1.45;
+    resize: none;
+}
+
+/* Soft arrival of an element (streamed results, sections) */
+@keyframes rise {
+    from {
+        opacity: 0;
+        translate: 0 8px;
+    }
+}
+/* Result cards, list items, table rows: they rise into place when they arrive (once only: a new
+   sort moves the element without playing the animation again) */
+/* backwards, not both: once risen the element keeps no animation, so it is no layer of its own
+   and a menu opened in the row above stays on top of it */
+.rise-in {
+    animation: rise 0.32s var(--ease-decel) backwards;
+}
+@media (prefers-reduced-motion: reduce) {
+    .rise-in {
+        animation: none;
+    }
+}
+
+/* A page with a FAB (M3Fab sets the class): the last row stays clear of the button. `main`: a
+   component's own .content (FormSection's body) must not get the room */
+:root.has-fab main.content {
+    padding-bottom: var(--fab-room);
+}
+
+/* A loader waiting in place of a page's content: centered, with room around it */
+.loading-block {
+    display: grid;
+    place-items: center;
+    min-height: 160px;
+    padding: 36px 0;
+}
+
+/* Lists that change (<TransitionGroup name="list"> in a .list-wrap): the others slide to their new
+   places, a row leaving fades where it was */
+.list-wrap {
+    position: relative;
+}
+.list-move {
+    transition: transform 0.38s var(--ease);
+}
+.list-leave-active {
+    position: absolute;
+    left: 0;
+    right: 0;
+    transition: opacity 0.2s var(--ease);
+}
+.list-leave-to {
+    opacity: 0;
+}
+@media (prefers-reduced-motion: reduce) {
+    .list-move,
+    .list-leave-active {
+        transition: none;
+    }
+}
+
+/* Page transitions (App.vue): a short fade through, the next page rises into place */
+.page-enter-active {
+    transition:
+        opacity 0.2s var(--ease-decel),
+        translate 0.26s var(--ease-decel);
+}
+.page-leave-active {
+    transition:
+        opacity 0.12s var(--ease),
+        translate 0.12s var(--ease);
+}
+.page-enter-from {
+    opacity: 0;
+    translate: 0 10px;
+}
+.page-leave-to {
+    opacity: 0;
+    translate: 0 -6px;
+}
+
+.sr-only {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+}
+
+@media (prefers-reduced-motion: reduce) {
+    *,
+    *::before,
+    *::after {
+        animation-duration: 0.01ms !important;
+        animation-iteration-count: 1 !important;
+        transition-duration: 0.01ms !important;
+    }
+}
+
+/* Titre d'un groupe de champs dans un formulaire (Où, Quand, Voyageurs…) */
+.sec-label {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    min-height: 24px;
+    margin: 2px 0 -4px;
+    font-size: 13px;
+    font-weight: 600;
+    color: var(--on-sv);
+}
+.sec-label > .grow {
+    flex: 1;
+}
+/* Compteur dans une tuile de la hauteur d'un champ, pour s'aligner avec eux */
+.step-tile {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    min-width: 0;
+    min-height: 56px;
+    padding: 0 8px 0 14px;
+    border-radius: 12px;
+    background: var(--sch);
+    color: var(--on-sv);
+}
+.step-tile > .lbl {
+    flex: 1;
+    min-width: 0;
+    margin-left: 4px;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    color: var(--on-surface);
+    font-size: 15px;
+}
+.step-tile > b {
+    min-width: 24px;
+    text-align: center;
+    color: var(--on-surface);
+    font-variant-numeric: tabular-nums;
+}
+.step-tile > .icon-btn {
+    width: 36px;
+    height: 36px;
+    border-radius: 18px;
+    background: var(--schh);
+}
+.tiles {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(min(220px, 100%), 1fr));
+    gap: 10px;
+}
+
+/* A scrolling area in a dialog: the bar hugs the dialog's edge (its 24 px side margin taken back),
+   the content stays lined up with the title and the buttons */
+.dialog-scroll {
+    overflow-y: auto;
+    margin-right: -24px;
+    padding-right: 14px;
+    scrollbar-gutter: stable;
+}
+@media (pointer: coarse) {
+    .dialog-scroll {
+        padding-right: 24px;
+    }
+}
+/* Phone: large dialogs are full screen and scroll as one block; no second scroll inside (it stopped
+   above the actions and cut the end off) */
+@media (max-width: 760px) {
+    dialog.sheet .dialog-scroll {
+        max-height: none !important;
+        overflow: visible;
+        margin-right: 0;
+        padding-right: 0;
+    }
+}
+
+/* M3 primary tabs: label and icon on a clear background, the active tab in primary with a rounded
+   indicator under its content, on the row's divider. Hover over the whole tab. Sideways scroll with
+   no visible bar; `.fill`: equal tabs across the row (sorting results). Every tab row of the app. */
+.ptabs {
+    display: flex;
+    overflow-x: auto;
+    scrollbar-width: none;
+    border-bottom: 1px solid var(--outline-v);
+}
+.ptabs::-webkit-scrollbar {
+    display: none;
+}
+.ptab {
+    flex-shrink: 0;
+    display: inline-flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 2px;
+    min-height: 48px;
+    padding: 6px 18px;
+    border: none;
+    border-radius: 12px 12px 0 0;
+    background: transparent;
+    color: var(--on-sv);
+    font-size: 14px;
+    font-weight: 600;
+    white-space: nowrap;
+    transition: color 0.2s var(--ease);
+}
+.ptab > .row1 {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+}
+.ptab::before {
+    content: '';
+    position: absolute;
+    left: 14px;
+    right: 14px;
+    bottom: 0;
+    height: 3px;
+    border-radius: 3px 3px 0 0;
+    background: var(--primary);
+    scale: 0 1;
+    transition: scale 0.25s var(--ease-decel);
+}
+.ptab.on {
+    color: var(--primary);
+}
+.ptab.on::before {
+    scale: 1 1;
+}
+.ptabs.fill > .ptab {
+    flex: 1 1 0;
+}
+@media (max-width: 760px) {
+    .ptabs:not(.fill) {
+        margin-right: -16px;
+        padding-right: 24px;
+    }
+    .ptab {
+        padding: 6px 14px;
+    }
+}
+
+/* `.stack`: on a phone, icon above the label; the tabs share the row when they fit, else it scrolls
+   (hidden side faded, lib/hscroll.ts), never a cut label (the count moves onto the icon). */
+@media (max-width: 600px) {
+    .ptabs.stack {
+        margin-right: 0;
+        padding-right: 0;
+    }
+    .ptabs.stack > .ptab {
+        flex: 1 0 auto;
+        min-width: 64px;
+        padding: 8px 8px 10px;
+        font-size: 12px;
+    }
+    .ptabs.stack > .ptab > .row1 {
+        position: relative;
+        flex-direction: column;
+        gap: 4px;
+    }
+    .ptabs.stack > .ptab::before {
+        left: 18%;
+        right: 18%;
+    }
+    .ptabs.stack .count {
+        position: absolute;
+        top: -6px;
+        left: calc(50% + 6px);
+        margin: 0;
+    }
+}
+@media (max-width: 380px) {
+    .ptabs.stack > .ptab {
+        font-size: 11px;
+        letter-spacing: 0;
+    }
+}
+
+/* A note under a setting in a block of filters */
+.f-note {
+    margin: 0;
+}
+
+/* Status tones: a container color and its content color, set on any
+   element with .tone-*; chips (.chip.tone) and status shapes read them */
+.tone-neutral {
+    --tone: var(--schh);
+    --on-tone: var(--on-sv);
+    --tone-strong: var(--on-sv);
+}
+.tone-primary {
+    --tone: var(--pc);
+    --on-tone: var(--on-pc);
+    --tone-strong: var(--primary);
+}
+.tone-secondary {
+    --tone: var(--secc);
+    --on-tone: var(--on-secc);
+    --tone-strong: var(--on-secc);
+}
+.tone-tertiary {
+    --tone: var(--tc);
+    --on-tone: var(--on-tc);
+    --tone-strong: var(--tertiary);
+}
+.tone-ok {
+    --tone: var(--ok);
+    --on-tone: var(--on-ok);
+    --tone-strong: var(--ok);
+}
+.tone-warn {
+    --tone: var(--warn);
+    --on-tone: var(--on-warn);
+    --tone-strong: var(--warn);
+}
+.tone-bad {
+    --tone: var(--ec);
+    --on-tone: var(--on-ec);
+    --tone-strong: var(--error);
+}
+.chip.tone {
+    background: var(--tone);
+    color: var(--on-tone);
+}
+
+/* Lists of cards: as many columns as fit, one on a phone */
+.card-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(min(360px, 100%), 1fr));
+    gap: 12px;
+}
+
+/* Empty state: the app's shape with a word, centred in its card */
+.empty {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 12px;
+    padding: 32px 16px;
+    text-align: center;
+}
+.empty h2 {
+    font-size: 20px;
+}
+.empty p {
+    margin: 0;
+    max-width: 420px;
+}
+
+/* Book posture (lib/fold.ts): two panes on either side of the hinge */
+.pane-l,
+.pane-r {
+    display: contents;
+}
+.page.split {
+    display: grid;
+    grid-template-columns: var(--pane-l) minmax(0, 1fr);
+    column-gap: var(--pane-gap);
+    align-items: start;
+}
+.split .pane-l,
+.split .pane-r {
+    display: flex;
+    flex-direction: column;
+    gap: 16px;
+    min-width: 0;
+}
+.split .pane-l {
+    position: sticky;
+    top: 0;
+    max-height: 100dvh;
+    overflow-x: clip;
+    overflow-y: auto;
+    scrollbar-width: none;
+}
+
+/* Linked rows (M3 Expressive connected list): rows that belong together (switch rows, option
+   rows) sit 2 px apart, 20 px corners on the outer ends, 6 px between rows, like SectionList.
+   Rows read their corners from --row-radius (SwitchRow does). */
+.linked {
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+}
+.linked > * {
+    --row-radius: 6px;
+    /* every row takes its corners, whatever it is (a SwitchRow, a person, an option…) */
+    border-radius: var(--row-radius);
+}
+.linked > :first-child {
+    --row-radius: 20px 20px 6px 6px;
+}
+.linked > :last-child {
+    --row-radius: 6px 6px 20px 20px;
+}
+.linked > :only-child {
+    --row-radius: 20px;
+}
+
+/* Touch: controls drawn smaller than 40 px (small segments 34 px, a disclosure's head, a counter's
+   buttons, and an app's own small chips given `.tap48`) keep their size but take a 48 px tall
+   target, as M3 asks. The state layer doesn't need clipping (it has the same corners), so the target
+   may leave the box. */
+@media (pointer: coarse) {
+    .segmented.sm > button,
+    .step-tile > .icon-btn,
+    .expand > .head,
+    .tap48 {
+        overflow: visible;
+    }
+    .segmented.sm > button::before,
+    .step-tile > .icon-btn::before,
+    .expand > .head::before,
+    .tap48::before {
+        content: '';
+        position: absolute;
+        left: 0;
+        right: 0;
+        top: 50%;
+        height: 48px;
+        translate: 0 -50%;
+    }
+}
