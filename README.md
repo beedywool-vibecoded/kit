@@ -99,6 +99,30 @@ Node won't strip types inside `node_modules`, so an app's node test that loads a
 (directly, or through the app's own code) runs with the kit's hook:
 `"test": "node --import @beedywool/kit/tools/node-test-hooks.mjs --test 'src/**/*.test.ts'"`.
 
+### Settings page
+
+`SettingsPage.vue` is the whole settings page, the same tabs in every app: General (Appearance, App,
+the app's `general` cards, About last), the app's own tabs, Account (when the app has sign-in) and
+Admin (admins only). The route keeps the tab in the address:
+
+```ts
+// router.ts: meta.tabs keeps the page while its tab changes (pageKey in App.vue and scrollBehavior)
+{ path: '/settings/:tab?', component: () => import('./views/SettingsView.vue'), meta: { title: 'Settings', tabs: true } }
+// App.vue: <component :is="Component" :key="pageKey(route)" /> (pageKey from '@beedywool/kit/lib/settingsTabs')
+// main.ts: app.use(kit, { …, lock: true, settings: { push: '/push', media: true } }) (auth: false: no sign-in)
+```
+
+```vue
+<SettingsPage :tabs="[{ id: 'storage', label: 'Storage', icon: 'storage', component: StorageTab }]">
+    <template #general><section class="card">…</section></template>
+    <template #admin><section class="card">…</section></template>
+</SettingsPage>
+```
+
+About shows the app's version (its `web/package.json`) and the kit's, put in by `kitPlugin()`
+(`kitPlugin({ appPackage: '../package.json' })` for another file); `appVersion()` and `kitVersion()`
+(`lib/version.ts`) read them, 'dev' in tests. Recipe for an app's old cards: docs/migrating.md.
+
 ### Server
 
 ```ts

@@ -65,6 +65,43 @@ variables, `kitText`, `createServer` options and hooks; the table is in CLAUDE.m
   environment uses them; the kit's fallback reads them). Don't rename deployed variables.
 - In `AUTH=none`, Access lists a "Local account" row and the phone top bar is 8 px taller: both expected.
 
+## Settings page (kit 0.3.0)
+
+Every app's settings become the kit's `SettingsPage` (worked example: app-template). The owner's
+order, the same in every app: **General** (kit) · **the app's own tabs** · **Account** (kit, an app
+with sign-in) · **Admin** (kit, admins only). Map each old card:
+
+| Old card                                               | Goes to                                                                                  |
+| ------------------------------------------------------ | ---------------------------------------------------------------------------------------- |
+| Appearance (theme, seed), `SideBySideSetting`          | Kit's General: delete it; `settings: { media: true }` at install for side by side        |
+| App (install, updates, check for updates)              | Kit's General (App, and About for the check): delete it                                  |
+| The app's general options (language, units, sections…) | `#general` slot: its cards, between App and About                                        |
+| Drive / Telegram / Nextcloud (`StorageCard`), sources  | The app's own tab (`tabs`: `storage`, `sources`…), never Admin                           |
+| Wellbeing, downloads, privacy, anything with its topic | The app's own tab, one per topic (a component, or the `#tab-<id>` slot)                  |
+| Account (who you are, sign out), BlackLight link       | Kit's Account: delete it                                                                 |
+| Notifications (`PushControl`)                          | Kit's Account: `settings: { push: '/push', pushAbout }` at install; delete the card      |
+| App lock (`AppLockSettings`)                           | Kit's Account (from `lock: true` at install): delete the card                            |
+| The app's per-account options                          | `#account` slot                                                                          |
+| Access (`AccessCard`)                                  | Kit's Admin: delete it (`access-texts` for an app with its own words: Forge, PoGo Utils) |
+| The app's admin-only options                           | `#admin` slot; their routes stay behind `requireAdmin` on the server                     |
+| Server info, connections in Admin                      | Not in Admin: connections go to the Storage tab; drop server info or ask the owner       |
+
+Steps:
+
+- Route: `{ path: '/settings/:tab?', …, meta: { title, tabs: true } }`. In `App.vue` key the page with
+  `pageKey(route)` and compare `pageKey(to) === pageKey(from)` in `scrollBehavior`
+  (`@beedywool/kit/lib/settingsTabs`), or every tab switch replaces the whole page.
+- Old links: `/settings?tab=x` (Stash) opens `/settings/x` on its own; `#hash` links to a card need
+  a `/settings/<tab>` address instead. The Launcher's `notifications` path becomes `/settings/account`.
+- An app without sign-in: `settings: { auth: false }`; its push and app lock cards show under General.
+- Words: the kit's are English (`settings*`, `theme*`, `install*`, `about*`, `account*`, `signOut*`);
+  an app in another language (PoGo Utils, Forge) passes them in `text` at install.
+- `SettingsView.vue` shrinks to `<SettingsPage>` with the app's tabs and slots; the app's cards keep
+  their own styles. A tab's own cards follow design.md (`.cols` / `.col`, no stretched card alone).
+- Screenshots: each tab at 360 and 1200 px, light, as a member and as an admin (mock `/api/session`
+  in the browser, or `AUTH=none` and `/auth/dev/as?user=ben` for a member), plus one `AUTH=none`,
+  into `screenshots/<web version>/settings-tabs/`.
+
 ## Verify before committing
 
 - Root: `npm run format:check` and `npm run lint` clean.

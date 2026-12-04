@@ -25,9 +25,27 @@ export interface KitMark {
     draw?: Component;
 }
 
+/**
+ * What the settings page (components/SettingsPage.vue) shows of the kit's own cards. Given once at
+ * install (`settings`); the page's props of the same names win over it.
+ */
+export interface KitSettings {
+    /** The app has sign-in: Account and, for admins, Admin. Default true */
+    auth?: boolean;
+    /** PushControl's base ('/push') when the app sends notifications; leave out when it sends none */
+    push?: string;
+    /** What the app's notifications are for, under their switch (PushControl's `about`) */
+    pushAbout?: string;
+    /** The side by side setting in Appearance (an app with MediaViewer or MediaEditor) */
+    media?: boolean;
+    /** The app lock card; set by the install's `lock` */
+    lock?: boolean;
+}
+
 export interface KitConfig {
     app: KitApp;
     mark?: KitMark;
+    settings?: KitSettings;
 }
 
 let config: KitConfig = { app: { name: 'App', brand: 'APP', id: 'app' } };
@@ -38,3 +56,4 @@ export function configureKit(c: KitConfig) {
 
 export const kitApp = () => config.app;
 export const kitMark = (): KitMark => config.mark ?? {};
+export const kitSettings = (): KitSettings => config.settings ?? {};

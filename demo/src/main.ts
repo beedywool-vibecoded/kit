@@ -5,6 +5,7 @@ import '@beedywool/kit/styles.css';
 import './styles.css';
 import App from './App.vue';
 import { ICONS } from './icons';
+import { pageKey } from '@beedywool/kit/lib/settingsTabs';
 
 const router = createRouter({
     history: createWebHistory(),
@@ -16,8 +17,16 @@ const router = createRouter({
             meta: { title: 'Components' },
         },
         { path: '/media', component: () => import('./views/MediaView.vue'), meta: { title: 'Media' } },
+        // One page for every tab (/settings/account…): meta.tabs keeps it while the tab changes
+        {
+            path: '/settings/:tab?',
+            component: () => import('./views/SettingsView.vue'),
+            meta: { title: 'Settings', tabs: true },
+        },
         { path: '/:rest(.*)*', redirect: '/components' },
     ],
+    // A tab of the same page keeps the scroll (TabPanels glides it); a new page starts at the top
+    scrollBehavior: (to, from, saved) => (pageKey(to) === pageKey(from) ? undefined : (saved ?? { top: 0 })),
 });
 
 createApp(App)
@@ -28,5 +37,6 @@ createApp(App)
         icons: ICONS,
         router,
         lock: true,
+        settings: { push: '/push' },
     })
     .mount('#app');

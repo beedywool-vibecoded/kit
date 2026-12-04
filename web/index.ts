@@ -9,7 +9,7 @@
 // here, a prop, a slot, a CSS variable or a kitText word.
 import type { Plugin } from 'vue';
 import type { Router } from 'vue-router';
-import { configureKit, type KitApp, type KitMark } from './lib/kitConfig';
+import { configureKit, type KitApp, type KitMark, type KitSettings } from './lib/kitConfig';
 import { registerIcons, type IconMap } from './lib/icons';
 import { setKitText, type KitTextKey, type KitText } from './lib/kitText';
 import { initTheme, type ThemeConfig } from './lib/theme';
@@ -44,11 +44,13 @@ export interface KitOptions {
     /** Optional: send this app's notifications through the Launcher (also set theme.launcher.relay).
      *  Off unless the app has notifications; following a tapped notification's path is always on */
     launcherLink?: LauncherLinkOptions | boolean;
+    /** The settings page's kit cards: sign-in, push, media (components/SettingsPage.vue) */
+    settings?: Omit<KitSettings, 'lock'>;
 }
 
 export const kit: Plugin<[KitOptions]> = {
     install(app, o) {
-        configureKit({ app: o.app, mark: o.mark });
+        configureKit({ app: o.app, mark: o.mark, settings: { ...o.settings, lock: Boolean(o.lock) } });
         if (o.icons) registerIcons(o.icons);
         if (o.text) setKitText(o.text);
         if (o.api) configureApi(o.api);
@@ -75,8 +77,10 @@ export const kit: Plugin<[KitOptions]> = {
     },
 };
 
-export { configureKit, kitApp, kitMark } from './lib/kitConfig';
-export type { KitApp, KitMark, KitConfig } from './lib/kitConfig';
+export { configureKit, kitApp, kitMark, kitSettings } from './lib/kitConfig';
+export type { KitApp, KitMark, KitConfig, KitSettings } from './lib/kitConfig';
+export { appVersion, kitVersion } from './lib/version';
+export type { SettingsTab } from './lib/settingsTabs';
 export { registerIcons, BASE_ICONS } from './lib/icons';
 export type { IconMap, IconName, IconRegistry, SvgIcon } from './lib/icons';
 export { kt, setKitText } from './lib/kitText';
