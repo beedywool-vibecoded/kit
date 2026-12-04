@@ -34,6 +34,8 @@ export interface TabRules {
     auth: boolean;
     /** The signed-in person, when there is one */
     user: { admin: boolean } | null;
+    /** Only these tabs, of the ones above (Stash while all of it is closed: Wellbeing alone) */
+    only?: readonly string[];
 }
 
 /** The tabs this person sees, in order. */
@@ -42,18 +44,25 @@ export function visibleSettingsTabs(r: TabRules): string[] {
     const out = [GENERAL, ...own];
     if (r.auth && r.user) out.push(ACCOUNT);
     if (r.auth && r.user?.admin) out.push(ADMIN);
-    return out;
+    return r.only ? out.filter((id) => r.only!.includes(id)) : out;
 }
 
 const trim = (base: string) => base.replace(/\/+$/, '');
 
 /** The tab an address opens: /settings → General, /settings/<id>, or an old ?tab=<id>.
- *  A tab this person can't see (Admin for a member, an old id) opens General. */
+ *  A tab this person can't see (Admin for a member, an old id) opens General (or the first tab shown,
+ *  when `only` leaves General out). */
 export function tabFromPath(path: string, base: string, visible: readonly string[], queryTab?: unknown): string {
     const b = trim(base);
     const rest = path.startsWith(`${b}/`) ? path.slice(b.length + 1).split('/')[0] : '';
     const id = rest ? decodeURIComponent(rest) : typeof queryTab === 'string' ? queryTab : '';
-    return visible.includes(id) ? id : GENERAL;
+    if (visible.includes(id)) return id;
+    return visible.includes(GENERAL) ? GENERAL : (visible[0] ?? GENERAL);
+}
+
+/** True for the page's own address (/settings), where no tab is named. */
+export function isBasePath(path: string, base: string): boolean {
+    return trim(path) === trim(base);
 }
 
 /** The address of a tab: General is the page's own address. */

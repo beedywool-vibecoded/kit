@@ -119,6 +119,10 @@ Admin (admins only). The route keeps the tab in the address:
 </SettingsPage>
 ```
 
+Off by default: `remember` (the page's own address reopens the tab last shown on this device),
+`badges` (`{ account: 2 }`: a count on a kit tab, like an app tab's `badge`) and `only` (just these
+tab ids, e.g. one tab while the app is closed).
+
 About shows the app's version (its `web/package.json`) and the kit's, put in by `kitPlugin()`
 (`kitPlugin({ appPackage: '../package.json' })` for another file); `appVersion()` and `kitVersion()`
 (`lib/version.ts`) read them, 'dev' in tests. Recipe for an app's old cards: docs/migrating.md.

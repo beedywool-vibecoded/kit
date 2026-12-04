@@ -10,7 +10,9 @@
 // (TabPanels). Two columns of cards in each kit tab, one under 900 px.
 // What the kit cards show comes from the install's `settings` (and `lock`); a prop of the same
 // name wins. Every word is kitText's.
-import { computed, useSlots, watch } from 'vue';
+// Off by default: `remember` (the page's own address reopens the tab last shown on this device),
+// `badges` (a count on General, Account or Admin), `only` (just these tabs, Stash while it's closed).
+import { computed, ref, useSlots, watch } from 'vue';
 import { useRoute, useRouter } from 'vue-router';
 import AppTabs, { type AppTab } from './AppTabs.vue';
 import TabPanels from './TabPanels.vue';
@@ -23,12 +25,13 @@ import AccessCard, { type AccessTexts } from './AccessCard.vue';
 import PushControl from './PushControl.vue';
 import AppLockSettings from './AppLockSettings.vue';
 import { session } from '../lib/api';
-import { kitSettings } from '../lib/kitConfig';
+import { kitApp, kitSettings } from '../lib/kitConfig';
 import { kt } from '../lib/kitText';
 import {
     ACCOUNT,
     ADMIN,
     GENERAL,
+    isBasePath,
     pathForTab,
     tabFromPath,
     visibleSettingsTabs,
@@ -53,6 +56,13 @@ const props = withDefaults(
         lock?: boolean;
         /** AccessCard's words, for an app that has its own (Forge, PoGo Utils) */
         accessTexts?: Partial<AccessTexts>;
+        /** The page's own address reopens the tab last shown on this device (a tab's address still
+         *  opens that tab) */
+        remember?: boolean;
+        /** A count beside a kit tab's label (something waiting there), like an app tab's `badge` */
+        badges?: Partial<Record<'general' | 'account' | 'admin', number>>;
+        /** Only these tabs (ids, kit's or app's); the rest are hidden while it's set */
+        only?: string[];
     }>(),
     {
         tabs: () => [],
@@ -63,6 +73,9 @@ const props = withDefaults(
         media: undefined,
         lock: undefined,
         accessTexts: undefined,
+        remember: false,
+        badges: undefined,
+        only: undefined,
     }
 );
 const slots = useSlots();
@@ -77,14 +90,19 @@ const media = computed(() => props.media ?? cfg.media ?? false);
 const lock = computed(() => props.lock ?? cfg.lock ?? false);
 
 const visible = computed(() =>
-    visibleSettingsTabs({ appTabs: props.tabs.map((t) => t.id), auth: auth.value, user: session.user })
+    visibleSettingsTabs({
+        appTabs: props.tabs.map((t) => t.id),
+        auth: auth.value,
+        user: session.user,
+        only: props.only,
+    })
 );
 const hasAccount = computed(() => visible.value.includes(ACCOUNT));
 
 const KIT_TABS: Record<string, () => AppTab> = {
-    [GENERAL]: () => ({ id: GENERAL, label: kt('settingsGeneral'), icon: 'tune' }),
-    [ACCOUNT]: () => ({ id: ACCOUNT, label: kt('settingsAccount'), icon: 'profile' }),
-    [ADMIN]: () => ({ id: ADMIN, label: kt('settingsAdmin'), icon: 'shield' }),
+    [GENERAL]: () => ({ id: GENERAL, label: kt('settingsGeneral'), icon: 'tune', badge: props.badges?.general }),
+    [ACCOUNT]: () => ({ id: ACCOUNT, label: kt('settingsAccount'), icon: 'profile', badge: props.badges?.account }),
+    [ADMIN]: () => ({ id: ADMIN, label: kt('settingsAdmin'), icon: 'shield', badge: props.badges?.admin }),
 };
 const tabList = computed<AppTab[]>(() =>
     visible.value.map((id) => {
@@ -92,10 +110,46 @@ const tabList = computed<AppTab[]>(() =>
         return own ? { id, label: own.label, short: own.short, icon: own.icon, badge: own.badge } : KIT_TABS[id]!();
     })
 );
-const current = computed(() => tabFromPath(route.path, props.base, visible.value, route.query.tab));
+// `remember`: the tab last shown, reopened once when the page opens at its own address
+const memoKey = () => `${kitApp().id}.settings.tab`;
+function recalled(): string | null {
+    try {
+        return localStorage.getItem(memoKey());
+    } catch {
+        return null;
+    }
+}
+const restore = ref<string | null>(
+    props.remember && route.query.tab === undefined && isBasePath(route.path, props.base) ? recalled() : null
+);
+watch(
+    () => route.path,
+    (p) => {
+        if (!isBasePath(p, props.base)) restore.value = null;
+    }
+);
+const current = computed(() =>
+    restore.value && visible.value.includes(restore.value) && isBasePath(route.path, props.base)
+        ? restore.value
+        : tabFromPath(route.path, props.base, visible.value, route.query.tab)
+);
+// Not while the session is on its way: the tab shown then may only be standing in for Account or Admin
+watch(
+    current,
+    (id) => {
+        if (!props.remember || (auth.value && !session.user)) return;
+        try {
+            localStorage.setItem(memoKey(), id);
+        } catch {
+            // remembered for this visit only
+        }
+    },
+    { immediate: true }
+);
 const appTab = computed(() => props.tabs.find((t) => t.id === current.value));
 
 function open(id: string) {
+    restore.value = null;
     if (id !== current.value) void router.replace(pathForTab(id, props.base));
 }
 

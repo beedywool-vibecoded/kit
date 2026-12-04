@@ -1,6 +1,6 @@
 import { describe, it } from 'node:test';
 import assert from 'node:assert/strict';
-import { pageKey, pathForTab, tabFromPath, visibleSettingsTabs } from './settingsTabs.ts';
+import { isBasePath, pageKey, pathForTab, tabFromPath, visibleSettingsTabs } from './settingsTabs.ts';
 
 const own = ['sources', 'storage'];
 const member = { admin: false };
@@ -35,6 +35,12 @@ describe('settings tabs', () => {
     it('not signed in yet: no Account, no Admin', () => {
         assert.deepEqual(visibleSettingsTabs({ appTabs: own, auth: true, user: null }), ['general', ...own]);
     });
+    it('only: the tabs named, in the usual order', () => {
+        assert.deepEqual(visibleSettingsTabs({ appTabs: own, auth: true, user: admin, only: ['storage', 'account'] }), [
+            'storage',
+            'account',
+        ]);
+    });
     it('an app tab can’t take a kit tab’s id', () => {
         assert.deepEqual(visibleSettingsTabs({ appTabs: ['admin', 'storage', 'general'], auth: true, user: member }), [
             'general',
@@ -55,6 +61,15 @@ describe('settings addresses', () => {
     it('a tab this person can’t see opens General (Admin for a member, an unknown id)', () => {
         assert.equal(tabFromPath('/settings/admin', '/settings', visible), 'general');
         assert.equal(tabFromPath('/settings/nope', '/settings', visible), 'general');
+    });
+    it('without General, an unknown tab opens the first one shown', () => {
+        assert.equal(tabFromPath('/settings', '/settings', ['wellbeing']), 'wellbeing');
+        assert.equal(tabFromPath('/settings/storage', '/settings', ['wellbeing']), 'wellbeing');
+    });
+    it('the page’s own address names no tab', () => {
+        assert.ok(isBasePath('/settings', '/settings'));
+        assert.ok(isBasePath('/settings/', '/settings'));
+        assert.ok(!isBasePath('/settings/storage', '/settings'));
     });
     it('an old ?tab= link still opens its tab', () => {
         assert.equal(tabFromPath('/settings', '/settings', visible, 'storage'), 'storage');

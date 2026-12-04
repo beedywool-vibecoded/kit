@@ -40,7 +40,7 @@ const sharing = ref(false);
 </script>
 
 <template>
-    <SettingsPage :tabs="TABS" :auth="auth" media>
+    <SettingsPage :tabs="TABS" :auth="auth" media remember :badges="{ account: 1 }">
         <template #general>
             <section class="card">
                 <div class="card-head">

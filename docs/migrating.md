@@ -93,6 +93,8 @@ Steps:
   (`@beedywool/kit/lib/settingsTabs`), or every tab switch replaces the whole page.
 - Old links: `/settings?tab=x` (Stash) opens `/settings/x` on its own; `#hash` links to a card need
   a `/settings/<tab>` address instead. The Launcher's `notifications` path becomes `/settings/account`.
+- An app whose tabs came back on the device where they were last left keeps that with `remember`;
+  a count on Privacy or Admin goes on the kit's tab with `badges`; `only` hides the rest (kit 0.3.2).
 - An app without sign-in: `settings: { auth: false }`; its push and app lock cards show under General.
 - Words: the kit's are English (`settings*`, `theme*`, `install*`, `about*`, `account*`, `signOut*`);
   an app in another language (PoGo Utils, Forge) passes them in `text` at install.
