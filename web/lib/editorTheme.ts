@@ -45,5 +45,10 @@ export const darkRoles = computed<Record<string, string>>(() => {
     const scheme = new SchemeTonalSpot(Hct.fromInt(argbFromHex(external.value?.seed ?? seed.value)), true, 0);
     const out: Record<string, string> = { colorScheme: 'dark' };
     for (const [name, role] of Object.entries(ROLES)) out[name] = hexFromArgb(role.getArgb(scheme));
+    // styles.css resolves these from the light roles once, on :root: set again here, a dialog opened
+    // inside (Stash's save sheet, an app's own) is dark too, its fields raised from the dark surface
+    out['--dlg-surface'] = out['--sch']!;
+    out['--raise-1'] = out['--schh']!;
+    out['--raise-2'] = `color-mix(in srgb, ${out['--on-surface']} 7%, ${out['--schh']})`;
     return out;
 });
