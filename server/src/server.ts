@@ -43,6 +43,9 @@ export interface ServerOptions {
     push?: Router;
     /** /api/storage: storageRouter() from the kit's storage module (the app may add its own after). */
     storage?: Router | Router[];
+    /** Middleware for every request, right after the security headers: before sign-in (/auth, /api/session)
+     *  too (Forge: the request's language, so sign-in pages and messages are in it). */
+    early?: RequestHandler[];
     /** Middleware for every /api request, before the routes (activity, language, schedules…). */
     before?: RequestHandler[];
     /** The app's routes; `requireAuth` is passed for convenience. Mounted before the /api 404. */
@@ -69,6 +72,7 @@ export function createServer(opts: ServerOptions) {
     const own = opts.ownBody;
     app.use(own ? (req, res, next) => (own(req.path) ? next() : json(req, res, next)) : json);
     app.use(securityHeaders({ permissions: opts.permissions, csp: opts.csp }));
+    for (const mw of opts.early ?? []) app.use(mw);
 
     app.get('/healthz', (_req, res) => {
         res.json({ status: 'ok', ...(opts.health?.() ?? {}) });

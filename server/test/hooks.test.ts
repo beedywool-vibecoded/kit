@@ -56,3 +56,14 @@ test('sign-out tells the app', async () => {
     await t.api(cookie, '/logout', { method: 'POST' });
     assert.equal(hooks.seen.logouts, before + 1);
 });
+
+test('early middleware runs before sign-in; /api/session carries the fields of the app', async () => {
+    const { cookie } = await t.signIn('admin');
+    const res = await t.api(cookie, '/session');
+    assert.equal(res.headers.get('x-early'), '/api/session');
+    const body = (await res.json()) as { loggedIn: boolean; shout: string | null };
+    assert.equal(body.loggedIn, true);
+    assert.equal(body.shout, 'ADMIN');
+    const anon = (await (await fetch(`${t.base}/api/session`)).json()) as { shout: string | null };
+    assert.equal(anon.shout, null);
+});

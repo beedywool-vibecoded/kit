@@ -21,7 +21,15 @@ export const { app } = createServer({
         onSignIn: (u: User) => void seen.signIns.push(u.sub),
         decorateUser: (u) => ({ ...u, name: u.name.toUpperCase() }),
         onLogout: () => void seen.logouts++,
+        sessionExtras: (_req, user) => ({ shout: user ? user.name : null }),
     },
+    // Before sign-in: the sign-in routes see it too
+    early: [
+        (req, res, next) => {
+            res.setHeader('X-Early', req.path);
+            next();
+        },
+    ],
     admin: { onAccessChange: (entry, allowed) => void seen.access.push([entry, allowed]) },
     routes(app, requireAuth) {
         app.get('/api/whoami', requireAuth, (req, res) => {

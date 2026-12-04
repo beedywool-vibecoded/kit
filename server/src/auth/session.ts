@@ -36,6 +36,8 @@ export interface AuthOptions {
     decorateUser?: (user: User) => User;
     /** After sign-out (close the account's live connections…). */
     onLogout?: (req: Request) => void;
+    /** More fields of GET /api/session (Forge: the account's language), read with the signed-in account. */
+    sessionExtras?: (req: Request, user: User | null) => Record<string, unknown>;
 }
 
 let hooks: AuthOptions = {};
@@ -279,6 +281,7 @@ export function sessionInfo(req: Request, res: Response) {
         sso: sso.configured,
         noAuth: noAuth(),
         ssoAccount: sso.configured ? sso.page('/account') : null,
+        ...hooks.sessionExtras?.(req, user),
     });
 }
 

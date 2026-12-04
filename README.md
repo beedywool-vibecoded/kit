@@ -129,6 +129,8 @@ An app whose Google client already lists an older consent address keeps it:
 `storageRouter({ driveCallback: '/api/media/drive/callback' })`, served with the router's
 `driveCallback` handler behind sign-in (Stash). `/api/admin` comes after the app's `before`
 middlewares, so an app closing its API for a while (Stash's schedule) closes it too.
+Middleware that must see sign-in too (Forge's request language) goes in `early` (right after the
+headers); `auth.sessionExtras(req, user)` adds the app's fields to `/api/session` (Forge's `lang`).
 
 ### Lint and format
 
