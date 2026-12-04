@@ -2,7 +2,7 @@
 
 How an app that still carries copies of the template's files moves onto `@beedywool/kit`. Already
 moved (use them as worked examples): app-template (67f118f), verse (3fab1dd), cadence (8d472a2),
-frames (68d664d), press (8c490c2), lights (8055830), stash (6787b4d), lock (cf22b4d).
+frames (68d664d), press (8c490c2), lights (8055830), stash (6787b4d), lock (cf22b4d), forge (4654539).
 
 ## Goal
 
@@ -29,6 +29,7 @@ variables, `kitText`, `createServer` options and hooks; the table is in CLAUDE.m
 - Escale's server gets the template's `/admin/allowlist` and `/admin/users` and uses the kit's AccessCard.
 - Forge uses the kit's ProgressBar sweep (pass 0 for an empty bar).
 - Old env names (`ESCALE_*`, `LOCK_*`, Stash's) keep working through the kit's fallback.
+- Invite links use the kit's `allowByInvite` (a removed address stays out), never `addAllowed`.
 - Parcel and Lock keep their own push stores through `usePushStore()` for now.
 - VPS-Admin, Roundbar and vps-admin-client keep their own API clients (other protocols); their web
   clients use everything else.
