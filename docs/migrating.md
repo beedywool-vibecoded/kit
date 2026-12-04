@@ -2,7 +2,7 @@
 
 How an app that still carries copies of the template's files moves onto `@beedywool/kit`. Already
 moved (use them as worked examples): app-template (67f118f), verse (3fab1dd), cadence (8d472a2),
-frames (68d664d), press (8c490c2), lights (8055830), stash (6787b4d).
+frames (68d664d), press (8c490c2), lights (8055830), stash (6787b4d), lock (cf22b4d).
 
 ## Goal
 
@@ -56,7 +56,12 @@ variables, `kitText`, `createServer` options and hooks; the table is in CLAUDE.m
   Errors with `cause` need the ES2022 lib in `web/tsconfig.json`.
 - Web node tests that import kit TypeScript use `tools/node-test-hooks.mjs` (Node won't strip
   types under `node_modules`).
-- Old server tests could write into `server/data`: make the test helper use its own temp folder.
+- Old server tests could write into `server/data` (it happened in Verse and Lock). `server/src/app.ts`
+  must not open the database or read the environment at import; the migration runs from
+  `index.ts`. A `server/test/setup.ts` sets a temp `DATA_DIR` before anything imports the app.
+  Check `server/data` after the FIRST test run, not only at the end.
+- Keep an app's existing env names in `.env.example` and `docker-compose.yml` (the deployed
+  environment uses them; the kit's fallback reads them). Don't rename deployed variables.
 - In `AUTH=none`, Access lists a "Local account" row and the phone top bar is 8 px taller: both expected.
 
 ## Verify before committing
