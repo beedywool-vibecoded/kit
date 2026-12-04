@@ -12,6 +12,8 @@ export interface SettingsTab {
     /** In the address: /settings/<id>. Not 'general', 'account' or 'admin' */
     id: string;
     label: string;
+    /** A shorter label for a phone, where the tabs share 360 px ("Wellbeing" → "Health") */
+    short?: string;
     icon: IconName;
     /** What the tab shows; without it, the page's `tab-<id>` slot */
     component?: Component;

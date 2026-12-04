@@ -89,7 +89,7 @@ const KIT_TABS: Record<string, () => AppTab> = {
 const tabList = computed<AppTab[]>(() =>
     visible.value.map((id) => {
         const own = props.tabs.find((t) => t.id === id);
-        return own ? { id, label: own.label, icon: own.icon, badge: own.badge } : KIT_TABS[id]!();
+        return own ? { id, label: own.label, short: own.short, icon: own.icon, badge: own.badge } : KIT_TABS[id]!();
     })
 );
 const current = computed(() => tabFromPath(route.path, props.base, visible.value, route.query.tab));
@@ -127,7 +127,13 @@ const accountSecond = computed(() => lock.value || Boolean(slots.account));
         <div class="page-title">
             <h1>{{ kt('settingsTitle') }}</h1>
         </div>
-        <AppTabs :model-value="current" :tabs="tabList" :label="kt('settingsTitle')" @update:model-value="open" />
+        <AppTabs
+            compact
+            :model-value="current"
+            :tabs="tabList"
+            :label="kt('settingsTitle')"
+            @update:model-value="open"
+        />
         <TabPanels :panel="current">
             <div v-if="current === GENERAL" class="cols">
                 <div class="col">

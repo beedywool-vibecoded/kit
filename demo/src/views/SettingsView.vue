@@ -33,7 +33,7 @@ const auth = computed(() => viewer.value !== 'none');
 
 const TABS: SettingsTab[] = [
     { id: 'storage', label: 'Storage', icon: 'storage', component: DemoStorageTab },
-    { id: 'library', label: 'Library', icon: 'video', badge: 2 },
+    { id: 'library', label: 'Media library', short: 'Library', icon: 'video', badge: 2 },
 ];
 const autoplay = ref(true);
 const sharing = ref(false);

@@ -993,6 +993,32 @@ a:hover {
         letter-spacing: 0;
     }
 }
+/* `.compact` (AppTabs' `compact`, the settings page): on a phone the tabs share the row equally,
+   icon above a short label, so five fit at 360 px; from six on, each keeps 56 px and the row scrolls */
+.ptabs.compact .lbl.short {
+    display: none;
+}
+@media (max-width: 600px) {
+    .ptabs.stack.compact > .ptab {
+        flex: 1 1 0;
+        min-width: 56px;
+        padding: 8px 2px 10px;
+    }
+    .ptabs.compact > .ptab > .row1 {
+        max-width: 100%;
+    }
+    .ptabs.compact .lbl {
+        max-width: 100%;
+        overflow: hidden;
+        text-overflow: ellipsis;
+    }
+    .ptabs.compact .lbl.full:has(+ .short) {
+        display: none;
+    }
+    .ptabs.compact .lbl.short {
+        display: inline;
+    }
+}
 
 /* A note under a setting in a block of filters */
 .f-note {
