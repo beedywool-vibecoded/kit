@@ -91,7 +91,9 @@ importScripts('/sw-kit.js');
 
 Then import by path: `import M3Dialog from '@beedywool/kit/components/M3Dialog.vue'`,
 `import { toast } from '@beedywool/kit/lib/ui'`. Add `"icons": "sh node_modules/@beedywool/kit/tools/build-icons.sh"`
-to `web/package.json` and run it after adding an icon.
+to `web/package.json` and run it after adding an icon. Icons chosen as data (Roundbar's icon picker,
+every glyph its device draws) go in the subset too: pass their ligatures in `ICON_NAMES` (comma or
+space separated), shown with `<Icon :symbol="…" />`.
 
 Node won't strip types inside `node_modules`, so an app's node test that loads a kit lib module
 (directly, or through the app's own code) runs with the kit's hook:
