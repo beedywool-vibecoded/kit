@@ -7,6 +7,8 @@
 // `wide`: the large popup on a computer (a 3D view beside its checks) instead of the 720 px one.
 // An `actions` slot replaces Cancel + action: the buttons sit at the bottom on both (on a phone, in
 // a bar of their own under the content).
+// A `header` slot holds small icon buttons beside the title (Delete, Edit…), as M3Dialog's does: in
+// the popup's header on a computer, in the top bar before the action on a phone.
 import { onBeforeUnmount, onMounted, ref, watch } from 'vue';
 import M3Dialog from './M3Dialog.vue';
 import { lockScroll, unlockScroll } from '../lib/scrollLock';
@@ -71,6 +73,7 @@ defineExpose({ tryClose });
         :wide="wide"
         :before-close="beforeClose"
     >
+        <template v-if="$slots.header" #header><slot name="header" /></template>
         <slot />
         <template #actions>
             <slot v-if="$slots.actions" name="actions" />
@@ -94,6 +97,7 @@ defineExpose({ tryClose });
                 <Icon name="close" />
             </button>
             <h2 class="ellipsis">{{ title }}</h2>
+            <slot name="header" />
             <slot name="action" />
         </header>
         <div class="content"><slot /></div>

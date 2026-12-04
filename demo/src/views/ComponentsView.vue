@@ -616,6 +616,10 @@ async function ask() {
         <TelegramDialog v-model="tgOpen" />
         <M3Fab icon="plus" label="New item" @click="full = true" />
         <M3FullscreenDialog v-model="full" title="New item">
+            <template #header
+                ><button v-tip="'Delete'" type="button" class="icon-btn st" aria-label="Delete" @click="full = false">
+                    <Icon name="remove" /></button
+            ></template>
             <template #action
                 ><button type="button" class="btn btn-filled st" @click="full = false">Save</button></template
             >
