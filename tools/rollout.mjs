@@ -175,6 +175,16 @@ function git(cwd, ...args) {
     return r.out.trim();
 }
 
+/** Changed tracked files: index and work-tree status letters (git status --porcelain), and the path. */
+function trackedChanges(cwd) {
+    const r = sh('git', ['status', '--porcelain', '--untracked-files=no'], cwd);
+    if (!r.ok) throw new Error(`git status: ${r.out.trim()}`);
+    return r.out
+        .split('\n')
+        .filter(Boolean)
+        .map((l) => ({ index: l[0], work: l[1], path: l.slice(3) }));
+}
+
 let memoryMax = '3G';
 /** A heavy command: one at a time, under a memory cap, its output kept for the log. */
 function heavy(run, cwd, env) {
@@ -318,10 +328,9 @@ function rollApp(app, version, cfg, opts) {
         const files = pkgs.flatMap((p) => [join(p.dir, 'package.json'), join(p.dir, 'package-lock.json')]);
         const changed = files.filter((f) => existsSync(join(app.path, f)));
         git(app.path, 'add', '--', ...changed);
-        const others = git(app.path, 'status', '--porcelain', '--untracked-files=no')
-            .split('\n')
-            .filter((l) => l && !/^[MADR] /.test(l));
-        if (others.length) return restore(`the checks changed tracked files: ${others.join('; ')}`);
+        // Staged and nothing else: the checks must not have changed a tracked file
+        const others = trackedChanges(app.path).filter((c) => c.work !== ' ');
+        if (others.length) return restore(`the checks changed tracked files: ${others.map((c) => c.path).join(', ')}`);
         git(app.path, 'commit', '-q', '-m', `Kit ${version}`);
         if (opts.push) {
             const push = sh('git', ['push', '-q', 'origin', app.branch], app.path);
@@ -406,8 +415,9 @@ function rollPanel(client, version, cfg, opts) {
     for (const c of panel.checks) {
         if (!heavy(c.run, join(panel.path, c.dir)).ok) return restore(`${c.dir}: ${c.run} failed`);
     }
-    const changed = git(panel.path, 'status', '--porcelain', '--untracked-files=no').split('\n').filter(Boolean);
-    if (changed.some((l) => l.slice(3) !== panel.pin)) return restore(`unexpected changes: ${changed.join('; ')}`);
+    const changed = trackedChanges(panel.path);
+    if (changed.some((c) => c.path !== panel.pin))
+        return restore(`unexpected changes: ${changed.map((c) => c.path).join(', ')}`);
     git(panel.path, 'add', panel.pin);
     git(panel.path, 'commit', '-q', '-m', `Panel: pin ${client.name} ${tag} (kit ${version})`);
     const push = sh('git', ['push', '-q', 'origin', panel.branch], panel.path);
