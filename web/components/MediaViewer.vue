@@ -1,0 +1,1909 @@
+<script setup lang="ts">
+// The full-screen viewer of Frames and Stash: pictures and videos (HLS too, with the app's player),
+// one at a time, on top of everything. `index` is the item shown (null: closed); near the end of the
+// list it asks for more (`more`).
+//
+// Layout: the top bar (close, title, count, actions) then the picture under it, never under the
+// bar, then the details. Each item sits in a box sized from its known width and height (or the
+// low-resolution picture's), so the full picture arriving never moves anything.
+// Moving: the previous and next items are drawn either side; a sideways drag carries them with
+// the finger (resisting past the ends), and on release they settle on a spring (lib/motion.ts);
+// the arrows and the keyboard slide the same way. Reduced motion: a crossfade. A drag down closes.
+// Full screen: the button, a double tap or `f` hides the bars (Fullscreen API when there is one);
+// a tap brings them back, a double tap zooms 2× (pinch zooms too) and a drag pans; Escape leaves.
+// Videos play in the kit's player (M3Player, or the app's own wrapping it: `player`): the viewer
+// keeps the pointer for its swipes and hands the player its taps; the player's full screen button is
+// the viewer's, and in full screen the bars come and go with the player's controls. Keys go to the
+// player when it has the focus (a click on it); otherwise the arrows still move between items.
+//
+// Opening and closing: from a grid, the tile's thumbnail flies between the tile and the picture's
+// place while the dark stage fades in (and back into the tile on closing, the tile scrolled into view
+// under the viewer when it is off screen, slipping behind the phone's bottom bar); no tile: a fade.
+// Transforms and opacity only (lib/viewerFlight.ts).
+//
+// Details: on a solid surface like the editor's controls (`--sc` of the dark roles): stacked, a sheet
+// with 28 px top corners under the picture, the stage running on under its corners (the picture fits
+// above them); side by side (`side`, then lib/sideBySide.ts: a wide screen, an open foldable, a phone
+// on its side, the person's setting), a card 16 px from the edges on the right. Its handle (the grip
+// at the sheet's top, a line along the card's left edge) resizes it, by drag or arrows; a double tap
+// puts it back. The ratio is kept on this device, one for each layout (`<app id>.viewer.split.below`
+// / `.side`). On a fold the browser reports (lib/fold.ts) the split sits on the hinge instead: the
+// picture on one side, the details on the other, no handle.
+// Sharing (`sync`, Stash's Sync): full screen, the bars, the zoom and the split follow the driver; a
+// follower sees the driver's slide to the next item too.
+//
+// Numbered pages (`pageNext` / `pagePrev`): going on past the last item (or back before the first)
+// turns the page: a slide naming it ("Page 4") comes in with a loader, `page` (1 or -1) asks the list
+// for it, and the list's first (or last) item takes its place once the page shows the new items.
+//
+// Posts of several pictures (`groupAt`, Stash's Reddit galleries; lib/viewerGroups.ts): at a post's
+// last (first) picture the first step only shows the next (previous) post peeking in at the edge, a
+// second one goes on; up and down jump from post to post. The app draws the dots and that hint in
+// the `overlay` slot (its `group` prop). The hint is local: sharing mirrors the index alone.
+//
+// Slots: `actions` (always in the bar), `more` (in the bar on a wide screen, in a menu on a phone;
+// its `inMenu` prop says which, to show labels), `details` (under or beside the picture, resizable),
+// `footer` (instead of details that hold one line, e.g. "Viewed 3 h ago": a fixed bar under the
+// picture like the top bar, not resizable), `end` (an extra slide after the last item, e.g. "Last
+// page"), `overlay` (over the stage: Stash's post dots and hint).
+import { computed, nextTick, onBeforeUnmount, onMounted, reactive, ref, useSlots, watch, type Component } from 'vue';
+import Icon from './Icon.vue';
+import RollingText from './RollingText.vue';
+import ShapeLoader from './ShapeLoader.vue';
+import M3Player from './M3Player.vue';
+import { lockScroll, unlockScroll } from '../lib/scrollLock';
+import { animate, reducedMotion, spring, springAt } from '../lib/motion';
+import { boxOf, contain, cover, findTile, flightFrames, type Box } from '../lib/viewerFlight';
+import { darkRoles } from '../lib/editorTheme';
+import { rubberBand, swipeAxis, swipeDecision } from '../lib/swipe';
+import { useViewerGroups } from '../lib/useViewerGroups';
+import type { GroupAt, ViewerPeek } from '../lib/viewerGroups';
+import { createPreloader } from '../lib/preload';
+import { kitApp } from '../lib/kitConfig';
+import { kt } from '../lib/kitText';
+import { useSideBySide, useViewport } from '../lib/sideBySide';
+import { foldVars } from '../lib/fold';
+
+export interface ViewerItem {
+    /** image, a video the browser plays (mp4, webm), or an HLS playlist (.m3u8, with an app's player) */
+    kind: 'image' | 'video' | 'hls';
+    src: string;
+    /** shown while a video loads, and as the picture's low-resolution version while it loads */
+    poster?: string;
+    title?: string;
+    /** Names the media the same for every account (Stash's Sync: its player gets it through
+     *  `playerProps`); the address by default */
+    syncKey?: string;
+    /** The picture's size when known: its box is sized before it loads */
+    width?: number;
+    height?: number;
+}
+
+/** An app sharing what its viewer shows with other screens (Stash's Sync): `state` keeps one value in
+ *  step (`get` what this screen shows, undefined when nothing; `set` what the driver's shows), called
+ *  once per key while the viewer sets up; `mirroring` is true while this screen follows another. */
+export interface ViewerSync {
+    state<T>(key: string, get: () => T | undefined, set: (v: T | undefined) => void): void;
+    mirroring: () => boolean;
+}
+
+const index = defineModel<number | null>('index', { required: true });
+// side: on a wide screen the details stand on the right of the picture instead of under it
+const props = withDefaults(
+    defineProps<{
+        items: ViewerItem[];
+        progress?: boolean;
+        tapZones?: boolean;
+        countLabel?: string;
+        side?: boolean;
+        /** another page follows the last item (pages mode): its name on the slide ("Page 4") */
+        pageNext?: string | null;
+        /** a page comes before the first item */
+        pagePrev?: string | null;
+        /** Posts of several pictures (Reddit galleries): the post holding an item. With it, dots show the
+         *  place in the post, its edge hints at the next post first, and up / down go from post to post */
+        groupAt?: GroupAt;
+        /** The post an item belongs to, as the edge hint names it */
+        peekAt?: (index: number) => ViewerPeek | null;
+        /** The video player: the kit's M3Player, or the app's own wrapping it (same props, events and
+         *  methods: Stash's adds HLS and Sync) */
+        player?: Component;
+        /** More props for the player, per item (Stash: its `sync-key`) */
+        playerProps?: (item: ViewerItem) => Record<string, unknown>;
+        /** Sharing the viewer's state with other screens (Stash's Sync) */
+        sync?: ViewerSync | null;
+    }>(),
+    {
+        progress: false,
+        tapZones: false,
+        countLabel: '',
+        side: false,
+        pageNext: null,
+        pagePrev: null,
+        groupAt: undefined,
+        peekAt: undefined,
+        player: () => M3Player,
+        playerProps: undefined,
+        sync: null,
+    }
+);
+const syncState = <T,>(key: string, get: () => T | undefined, set: (v: T | undefined) => void) =>
+    props.sync?.state(key, get, set);
+const emit = defineEmits<{ more: []; page: [d: 1 | -1] }>();
+const slots = useSlots();
+
+const el = ref<HTMLDialogElement>();
+const stage = ref<HTMLElement>();
+const track = ref<HTMLElement>();
+const videoPlayer = ref<InstanceType<typeof M3Player> | null>(null);
+const hasEnd = computed(() => Boolean(slots.end));
+const total = computed(() => props.items.length + (hasEnd.value ? 1 : 0));
+/** The item flying back into its tile: still drawn while the viewer closes */
+const closingAt = ref<number | null>(null);
+/** The item drawn: the open one, or the one closing */
+const shown = computed(() => index.value ?? closingAt.value);
+const item = computed(() => (shown.value === null ? null : (props.items[shown.value] ?? null)));
+const atEnd = computed(() => hasEnd.value && index.value === props.items.length);
+/** Can it go one way: to an item, or to the next / previous page */
+const canGo = (d: 1 | -1) => {
+    const i = index.value;
+    if (i === null) return false;
+    if (d > 0) return i < total.value - 1 || Boolean(props.pageNext);
+    return i > 0 || Boolean(props.pagePrev);
+};
+/** The page slide drawn beside the current item, at the end of the list (1) or its start (-1) */
+const turnSides = computed(() => {
+    const i = index.value;
+    if (i === null) return [];
+    const out: (1 | -1)[] = [];
+    if ((props.pagePrev || turning.value === -1) && i === 0) out.push(-1);
+    if ((props.pageNext || turning.value === 1) && i === total.value - 1) out.push(1);
+    return out;
+});
+/** The items drawn: this one and its neighbours (kept by index, so a slide keeps its element) */
+const slides = computed(() => {
+    const i = shown.value;
+    if (i === null) return [];
+    return [i - 1, i, i + 1].filter((n) => n >= 0 && n < total.value);
+});
+const GAP = 16;
+// Posts of several pictures: the dots, the edge hint (this device's only) and up / down (lib/viewerGroups.ts)
+const {
+    on: grouped,
+    hint: groupHint,
+    pull: groupPull,
+    side: hintSide,
+    position: groupPos,
+    peek: hintPeek,
+    decide,
+    showHint,
+    setPull,
+    keepHint,
+    letGoHint,
+} = useViewerGroups(index, () => ({
+    groupAt: props.groupAt,
+    peekAt: props.peekAt,
+    total: props.items.length,
+}));
+// The dots follow the finger (`dotsDrag`, in pictures) and head for the next picture as soon as a move
+// starts (`dotsShift`), not once it lands; they're redrawn for each post (`dotsKey`)
+const dotsDrag = ref<number | null>(null);
+const dotsShift = ref(0);
+watch(index, () => (dotsShift.value = 0));
+const dotsKey = computed(() => (groupPos.value ? (index.value ?? 0) - groupPos.value.at : 0));
+/** What the `overlay` slot gets of a post of several pictures: where you are (the dots follow the
+ *  finger: `drag`, in pictures; `at` heads for the next picture as soon as a move starts), and the
+ *  edge hint (its side, the post it names, shown, the drag towards it 0 to 1) */
+const group = computed(() => ({
+    on: grouped.value,
+    position: groupPos.value && !atEnd.value && !turning.value ? groupPos.value : null,
+    at: groupPos.value ? groupPos.value.at + dotsShift.value : 0,
+    key: dotsKey.value,
+    drag: dotsDrag.value,
+    hint: { dir: hintSide.value, peek: hintPeek.value, show: groupHint.value !== null, pull: groupPull.value },
+}));
+
+// ---- Pictures: loaded or not, and their shape ----
+
+const loaded = reactive(new Set<string>());
+const ratios = reactive(new Map<string, number>());
+function ratioOf(it: ViewerItem): number | null {
+    if (it.width && it.height) return it.width / it.height;
+    return ratios.get(it.src) ?? (it.poster ? (ratios.get(it.poster) ?? null) : null);
+}
+function measured(key: string, e: Event) {
+    const im = e.target as HTMLImageElement;
+    if (im.naturalWidth && im.naturalHeight && !ratios.has(key)) ratios.set(key, im.naturalWidth / im.naturalHeight);
+}
+function boxStyle(it: ViewerItem) {
+    const r = ratioOf(it);
+    return r ? { '--r': String(r) } : {};
+}
+
+// ---- Open, close ----
+
+let locked = false;
+// Also when mounted already open (a reload or Sync landing on ?p= or ?post=)
+onMounted(() => index.value !== null && openOrClose(index.value, null));
+watch(index, (i, was) => openOrClose(i, was));
+function openOrClose(i: number | null, was: number | null | undefined) {
+    const d = el.value;
+    if (!d) return;
+    // Opened again while closing: the close ends at once
+    if (i !== null && closingAt.value !== null) finishClose();
+    if (i !== null && !d.open) {
+        d.showModal();
+        if (!locked) lockScroll(true);
+        locked = true;
+        void flyIn(i);
+    }
+    if (i === null && closingAt.value === null) {
+        if (turning.value) endTurn(false);
+        menuOpen.value = false;
+        const fs = fullscreen.value;
+        if (fs) void leaveFullscreen();
+        if (d.open && typeof was === 'number' && was < props.items.length) flyOut(was, fs);
+        else finishClose();
+    }
+    if (i !== was) resetZoom(false);
+    if (i !== null && i >= props.items.length - 3) emit('more');
+}
+// ---- Flying from the tile and back (lib/viewerFlight.ts) ----
+
+const veil = ref<HTMLElement>();
+const barEl = ref<HTMLElement>();
+const footEl = ref<HTMLElement>();
+/** The dialog's own background and backdrop are see-through: the veil fades instead */
+const flying = ref(false);
+/** The current picture hidden: the tile's thumbnail flies in its place */
+const hideCur = ref(false);
+let flight: {
+    anims: Animation[];
+    clone: HTMLElement | null;
+    wrap: HTMLElement | null;
+    tile: HTMLImageElement | null;
+} | null = null;
+function stopFlight() {
+    const f = flight;
+    flight = null;
+    if (!f) return;
+    for (const a of f.anims) a.cancel();
+    (f.wrap ?? f.clone)?.remove();
+    if (f.tile) f.tile.style.visibility = '';
+}
+/** The page's fixed bottom bar (the phone's, AppShell) hides the grid behind it; the flight is clipped to
+    stop above it, so the thumbnail slips behind the bar like the real tile instead of riding over it. */
+function barClip(): string | undefined {
+    const bar = document.querySelector<HTMLElement>('nav.bar');
+    if (!bar) return undefined;
+    const r = bar.getBoundingClientRect();
+    if (!r.height || r.top >= window.innerHeight) return undefined;
+    return `inset(0 0 ${Math.max(0, window.innerHeight - r.top)}px 0)`;
+}
+const curBox = () => stage.value?.querySelector<HTMLElement>('.slide.cur .box') ?? null;
+/** The progress of the flight's spring at even moments (sampled: the clip and the picture move together) */
+function flightProgress(): number[] {
+    const { duration } = spring('slowEffects');
+    const n = 16;
+    return Array.from({ length: n + 1 }, (_, k) => (k === n ? 1 : springAt('slowEffects', (duration * k) / n)));
+}
+/** The thumbnail flies from the tile to `to` (opening) or back; the veil, the bar and the body fade with it. */
+function fly(tile: HTMLImageElement, to: Box, ratio: number, opening: boolean): Promise<unknown> {
+    const d = el.value!;
+    const t = boxOf(tile.getBoundingClientRect());
+    const clone = document.createElement('div');
+    clone.className = 'v-flight';
+    Object.assign(clone.style, {
+        position: 'fixed',
+        left: `${to.x}px`,
+        top: `${to.y}px`,
+        width: `${to.w}px`,
+        height: `${to.h}px`,
+        overflow: 'hidden',
+        transformOrigin: '0 0',
+        zIndex: '5',
+        pointerEvents: 'none',
+        willChange: 'transform',
+    });
+    const img = document.createElement('img');
+    img.alt = '';
+    img.src = tile.currentSrc || tile.src;
+    Object.assign(img.style, {
+        position: 'absolute',
+        left: '0',
+        top: '0',
+        width: `${to.w}px`,
+        height: `${to.h}px`,
+        maxWidth: 'none',
+        transformOrigin: '0 0',
+        willChange: 'transform',
+    });
+    clone.append(img);
+    const progress = flightProgress();
+    const frames = flightFrames(t, cover(t, ratio), to, opening ? progress : progress.map((p) => 1 - p));
+    const { duration, easing } = spring('slowEffects');
+    const opts: KeyframeAnimationOptions = { duration, easing: 'linear', fill: 'both' };
+    const fade = opening ? [{ opacity: 0 }, { opacity: 1 }] : [{ opacity: 1 }, { opacity: 0 }];
+    // A fixed layer at the viewport's origin, clipped at the bar's top edge. The clone turns absolute
+    // inside it: its pixel box is unchanged (the layer sits at 0, 0) and it is reliably clipped.
+    const clip = barClip();
+    let wrap: HTMLElement | null = null;
+    if (clip) {
+        wrap = document.createElement('div');
+        Object.assign(wrap.style, {
+            position: 'fixed',
+            inset: '0',
+            zIndex: '5',
+            pointerEvents: 'none',
+            clipPath: clip,
+        });
+        clone.style.position = 'absolute';
+        clone.style.zIndex = '0';
+        wrap.append(clone);
+    }
+    d.append(wrap ?? clone);
+    tile.style.visibility = 'hidden';
+    const anims = [clone.animate(frames.clip, opts), img.animate(frames.pic, opts)];
+    for (const e of [veil.value, barEl.value, body.value, footEl.value])
+        if (e) anims.push(e.animate(fade, { duration, easing, fill: 'both' }));
+    flight = { anims, clone, wrap, tile };
+    return Promise.all(anims.map((a) => a.finished));
+}
+/** No tile to fly from or to (or reduced motion): the whole viewer fades */
+function fadeViewer(opening: boolean): Promise<unknown> {
+    const d = el.value!;
+    const a = d.animate(opening ? [{ opacity: 0 }, { opacity: 1 }] : [{ opacity: 1 }, { opacity: 0 }], {
+        duration: opening ? 200 : 180,
+        easing: opening ? 'cubic-bezier(0.05, 0.7, 0.1, 1)' : 'cubic-bezier(0.2, 0, 0, 1)',
+        fill: 'both',
+    });
+    flight = { anims: [a], clone: null, wrap: null, tile: null };
+    return a.finished;
+}
+async function flyIn(i: number) {
+    const d = el.value!;
+    const it = props.items[i];
+    const tile = reducedMotion() ? null : findTile(it?.poster, d);
+    // Reduced motion, or no tile on screen (an address landing here): the whole viewer fades in. Not a
+    // CSS animation on the dialog: it would start again when `flying` comes off and blink the viewer.
+    if (!tile || !it) {
+        flying.value = true;
+        await fadeViewer(true).catch(() => undefined);
+        if (flight?.clone === null) stopFlight();
+        flying.value = false;
+        return;
+    }
+    flying.value = true;
+    hideCur.value = true;
+    await nextTick();
+    const box = curBox();
+    if (!box || index.value !== i) {
+        flying.value = false;
+        hideCur.value = false;
+        return;
+    }
+    const ratio = ratioOf(it) ?? tile.naturalWidth / tile.naturalHeight;
+    const done = fly(tile, contain(boxOf(box.getBoundingClientRect()), ratio), ratio, true);
+    const mine = flight;
+    try {
+        await done;
+    } catch {
+        return;
+    }
+    if (flight !== mine) return;
+    // Landed: the picture shows under the thumbnail, which fades away
+    hideCur.value = false;
+    flying.value = false;
+    await nextTick();
+    const clone = mine?.clone;
+    if (!clone || flight !== mine) return;
+    for (const a of mine!.anims.slice(2)) a.cancel();
+    const out = clone.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 120, easing: 'linear', fill: 'both' });
+    mine!.anims.push(out);
+    out.finished.then(() => flight === mine && stopFlight()).catch(() => undefined);
+}
+function flyOut(was: number, fs: boolean) {
+    const d = el.value!;
+    closingAt.value = was;
+    videoPlayer.value?.pause();
+    stopFlight();
+    flying.value = true;
+    const it = props.items[was];
+    const box = curBox();
+    const tile = !reducedMotion() && !fs && zoom.s === 1 && box && it ? findTile(it.poster, d, true) : null;
+    let done: Promise<unknown>;
+    if (tile && box && it) {
+        const ratio = ratioOf(it) ?? tile.naturalWidth / tile.naturalHeight;
+        // From where it shows now (a pull down moved it), the low or full picture both fill it
+        const from = contain(boxOf(box.getBoundingClientRect()), ratio);
+        hideCur.value = true;
+        done = fly(tile, from, ratio, false);
+    } else done = fadeViewer(false);
+    const mine = flight;
+    done.then(
+        () => flight === mine && finishClose(),
+        () => undefined
+    );
+}
+function finishClose() {
+    stopFlight();
+    closingAt.value = null;
+    flying.value = false;
+    hideCur.value = false;
+    setTrack(0);
+    if (stage.value) stage.value.style.opacity = '';
+    const d = el.value;
+    if (d?.open) d.close();
+    if (locked) unlockScroll(true);
+    locked = false;
+}
+// Fetched ahead: the next two items and the one before (nearest first), so a swipe lands on a
+// picture already there. A picture's own address, a video's poster only. The neighbours are drawn
+// beside it already; this reaches one further and starts them at low priority. Closed: dropped.
+const ahead = createPreloader();
+const warmOf = (it: ViewerItem | undefined) => (!it ? null : it.kind === 'image' ? it.src : (it.poster ?? null));
+watch(
+    [index, () => props.items],
+    ([i, items]) => {
+        if (i === null) return ahead.clear();
+        ahead.want([1, 2, -1].map((d) => warmOf(items[i + d])));
+    },
+    { immediate: true }
+);
+
+onBeforeUnmount(() => {
+    stopFlight();
+    if (locked) unlockScroll(true);
+    ahead.clear();
+    document.removeEventListener('fullscreenchange', onFsChange);
+});
+
+// A video: the player of the current item (one at a time; it loads and plays itself, an app's player
+// shares it too). One source object per address: a new title doesn't reload it.
+const sources = new Map<string, { kind: 'video' | 'hls'; src: string }>();
+function sourceOf(it: ViewerItem) {
+    let s = sources.get(it.src);
+    if (!s) sources.set(it.src, (s = { kind: it.kind === 'hls' ? 'hls' : 'video', src: it.src }));
+    return s;
+}
+const setPlayer = (n: number) => (r: unknown) => {
+    if (n === index.value) videoPlayer.value = (r as InstanceType<typeof M3Player> | null) ?? null;
+};
+/** The video's own shape once known: its box fits it, so the controls sit on the picture */
+function videoSize(it: ViewerItem, w: number, h: number) {
+    if (!it.width && !ratios.has(it.src)) ratios.set(it.src, w / h);
+}
+// Full screen: the bars show and hide with the player's controls
+let playerChrome = true;
+function onPlayerChrome(v: boolean) {
+    playerChrome = v;
+    if (fullscreen.value && !props.sync?.mirroring()) chrome.value = v;
+}
+
+const close = () => (index.value = null);
+
+// An item changed from outside (a shared screen's driver, Back): it slides in all the same
+let selfMove = false;
+watch(index, async (i, was) => {
+    const mine = selfMove;
+    selfMove = false;
+    // The new page is in: its first (or last) item replaces the page slide
+    if (turning.value && i !== null) return endTurn(true);
+    if (mine || i === null || was === null || was === undefined || Math.abs(i - was) !== 1 || reducedMotion()) return;
+    await nextTick();
+    const t = track.value;
+    if (t)
+        animate(
+            t,
+            [{ transform: `translate3d(${(i - was) * width()}px, 0, 0)` }, { transform: 'translate3d(0, 0, 0)' }],
+            'defaultSpatial',
+            { fill: 'none' }
+        );
+});
+
+// ---- Moving between items ----
+
+// Turning the page: the track stays on the page slide (`held`) until the list shows the new page
+const turning = ref<0 | 1 | -1>(0);
+// The page's name as it was when the turn started (the list may rename its neighbours meanwhile)
+const turnLabel = ref('');
+let held: Animation | null = null;
+function endTurn(fade: boolean) {
+    turning.value = 0;
+    held?.cancel();
+    held = null;
+    setTrack(0);
+    if (!fade) return;
+    void nextTick(() =>
+        track.value
+            ?.querySelector('.slide.cur')
+            ?.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 200, easing: 'linear' })
+    );
+}
+// The new page's items arriving with the index already on the item to show (the previous page's
+// last one, or a page of one item): nothing else changes, so they say the page is there
+watch(
+    () => props.items,
+    (items) => turning.value && index.value === (turning.value > 0 ? 0 : items.length - 1) && endTurn(true)
+);
+
+let moving: Animation | null = null;
+const width = () => (stage.value?.clientWidth ?? window.innerWidth) + GAP;
+function setTrack(x: number, y = 0) {
+    if (track.value) track.value.style.transform = x || y ? `translate3d(${x}px, ${y}px, 0)` : '';
+}
+/** Slides to the next (1) or previous (-1) item from where the track is (`from`, px). */
+async function go(d: number, from = 0) {
+    if (index.value === null || turning.value) return;
+    // At a gallery's edge the first step only hints at the next (previous) post
+    if (grouped.value && Math.abs(d) === 1) {
+        const s = decide(d > 0 ? 1 : -1, 'x');
+        if (s.kind === 'hint') return void (showHint(s.dir), settle(from));
+    }
+    const n = index.value + d;
+    if (n < 0 || n >= total.value) {
+        if (!canGo(d > 0 ? 1 : -1)) return;
+        return turnPage(d > 0 ? 1 : -1, from);
+    }
+    if (moving) moving.finish();
+    videoPlayer.value?.pause();
+    selfMove = true;
+    const g = groupPos.value;
+    if (g && Math.abs(d) === 1 && g.at + d >= 0 && g.at + d < g.count) dotsShift.value = d;
+    const t = track.value;
+    if (!t || reducedMotion()) {
+        setTrack(0);
+        index.value = n;
+        await nextTick();
+        // Reduced motion: the new one fades in where it is
+        const cur = track.value?.querySelector('.slide.cur');
+        cur?.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 180, easing: 'linear' });
+        return;
+    }
+    const a = animate(
+        t,
+        [{ transform: `translate3d(${from}px, 0, 0)` }, { transform: `translate3d(${-d * width()}px, 0, 0)` }],
+        'defaultSpatial',
+        { fill: 'forwards' }
+    );
+    moving = a;
+    try {
+        await a.finished;
+    } catch {
+        return;
+    }
+    if (moving !== a) return;
+    moving = null;
+    // The neighbour becomes the current one in the same frame as the track goes back: no flash
+    index.value = n;
+    await nextTick();
+    a.cancel();
+    setTrack(0);
+}
+/** Past the end of the page: slides to the page slide and asks for that page. */
+async function turnPage(d: 1 | -1, from = 0) {
+    if (moving) moving.finish();
+    videoPlayer.value?.pause();
+    turnLabel.value = (d > 0 ? props.pageNext : props.pagePrev) ?? '';
+    turning.value = d;
+    const t = track.value;
+    if (t && !reducedMotion()) {
+        const a = animate(
+            t,
+            [{ transform: `translate3d(${from}px, 0, 0)` }, { transform: `translate3d(${-d * width()}px, 0, 0)` }],
+            'defaultSpatial',
+            { fill: 'forwards' }
+        );
+        held = a;
+        try {
+            await a.finished;
+        } catch {
+            return;
+        }
+        // The list may have answered already (the page was kept)
+        if (held !== a) return;
+    } else setTrack(0);
+    emit('page', d);
+}
+/** Up (-1) or down (1) to another post (`groupAt`): the picture leaves that way and the post's first
+ *  one comes in from the other side. False when there is no post that way. */
+function jumpPost(dir: 1 | -1, fromY = 0): boolean {
+    const s = decide(dir, 'y');
+    if (s.kind !== 'move' || index.value === null || turning.value) return false;
+    void (async () => {
+        if (moving) moving.finish();
+        videoPlayer.value?.pause();
+        if (stage.value) stage.value.style.opacity = '';
+        const t = track.value;
+        const h = (stage.value?.clientHeight ?? window.innerHeight) * 0.3;
+        if (!t || reducedMotion()) {
+            setTrack(0);
+            selfMove = true;
+            index.value = s.to;
+            await nextTick();
+            track.value
+                ?.querySelector('.slide.cur')
+                ?.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 180, easing: 'linear' });
+            return;
+        }
+        const out = animate(
+            t,
+            [
+                { transform: `translate3d(0, ${fromY}px, 0)`, opacity: 1 },
+                { transform: `translate3d(0, ${-dir * h}px, 0)`, opacity: 0 },
+            ],
+            'defaultEffects',
+            { fill: 'forwards' }
+        );
+        moving = out;
+        try {
+            await out.finished;
+        } catch {
+            return;
+        }
+        if (moving !== out) return;
+        selfMove = true;
+        index.value = s.to;
+        await nextTick();
+        out.cancel();
+        setTrack(0);
+        moving = animate(
+            t,
+            [
+                { transform: `translate3d(0, ${dir * h}px, 0)`, opacity: 0 },
+                { transform: 'translate3d(0, 0, 0)', opacity: 1 },
+            ],
+            'defaultSpatial',
+            { fill: 'none' }
+        );
+    })();
+    return true;
+}
+function settle(fromX: number, fromY = 0) {
+    const t = track.value;
+    if (!t) return;
+    if (reducedMotion()) return setTrack(0);
+    moving = animate(
+        t,
+        [{ transform: `translate3d(${fromX}px, ${fromY}px, 0)` }, { transform: 'translate3d(0, 0, 0)' }],
+        'defaultSpatial',
+        { fill: 'none' }
+    );
+    setTrack(0);
+    if (stage.value) stage.value.style.opacity = '';
+}
+
+function onKey(e: KeyboardEvent) {
+    if ((e.target as HTMLElement | null)?.closest('input, textarea, [contenteditable]')) return;
+    if (e.key === 'ArrowRight') go(1);
+    else if (e.key === 'ArrowLeft') go(-1);
+    // Posts of several pictures: Page Down / Up (and ↓ / ↑ on a picture: a video's are its volume) go from post to post
+    else if (
+        grouped.value &&
+        (e.key === 'PageDown' ||
+            e.key === 'PageUp' ||
+            (item.value?.kind === 'image' && (e.key === 'ArrowDown' || e.key === 'ArrowUp')))
+    )
+        jumpPost(e.key === 'PageDown' || e.key === 'ArrowDown' ? 1 : -1);
+    else if (e.key === 'f' && !e.ctrlKey && !e.metaKey) void toggleFullscreen();
+    // A video: its keys (space, K, J, L, M, the digits…) when nothing else takes them
+    else if (!(item.value && item.value.kind !== 'image' && videoPlayer.value?.handleKey(e))) return;
+    e.preventDefault();
+}
+
+// ---- Full screen ----
+
+const fullscreen = ref(false);
+const chrome = ref(true);
+let usingApi = false;
+function onFsChange() {
+    if (!document.fullscreenElement && usingApi) {
+        usingApi = false;
+        if (fullscreen.value) void setFullscreen(false);
+    }
+}
+document.addEventListener('fullscreenchange', onFsChange);
+/** Changes mode, the picture moving to its new place on a spring (FLIP) rather than jumping. */
+async function setFullscreen(on: boolean) {
+    const box = stage.value?.querySelector<HTMLElement>('.slide.cur .box');
+    const before = box?.getBoundingClientRect();
+    fullscreen.value = on;
+    chrome.value = !on || (item.value?.kind !== 'image' && playerChrome);
+    if (!on) resetZoom(false);
+    await nextTick();
+    const after = box?.getBoundingClientRect();
+    if (box && before && after && after.width && !reducedMotion()) {
+        const s = before.width / after.width;
+        const dx = before.left + before.width / 2 - (after.left + after.width / 2);
+        const dy = before.top + before.height / 2 - (after.top + after.height / 2);
+        animate(
+            box,
+            [{ transform: `translate(${dx}px, ${dy}px) scale(${s})` }, { transform: 'none' }],
+            'defaultSpatial',
+            { fill: 'none' }
+        );
+    }
+}
+async function enterFullscreen() {
+    menuOpen.value = false;
+    await setFullscreen(true);
+    const d = el.value;
+    if (d?.requestFullscreen && document.fullscreenEnabled && !document.fullscreenElement) {
+        try {
+            await d.requestFullscreen({ navigationUI: 'hide' });
+            usingApi = true;
+        } catch {
+            // Refused (iOS, a frame without the permission): the bars are hidden all the same
+        }
+    }
+}
+async function leaveFullscreen() {
+    if (document.fullscreenElement) {
+        usingApi = false;
+        await document.exitFullscreen().catch(() => undefined);
+    }
+    await setFullscreen(false);
+}
+const toggleFullscreen = () => (fullscreen.value ? leaveFullscreen() : enterFullscreen());
+// Escape: closes the menu, then leaves full screen, then the viewer
+function onCancel(e: Event) {
+    if (menuOpen.value) {
+        e.preventDefault();
+        menuOpen.value = false;
+    } else if (fullscreen.value) {
+        e.preventDefault();
+        void leaveFullscreen();
+    } else {
+        // Closed by the viewer itself, so it can fly back into its tile
+        e.preventDefault();
+        close();
+    }
+}
+
+// ---- Zoom (full screen): double tap 2×, pinch, drag to pan ----
+
+const zoom = reactive({ s: 1, x: 0, y: 0 });
+const zoomStyle = computed(() =>
+    zoom.s === 1 && !zoom.x && !zoom.y ? {} : { transform: `translate(${zoom.x}px, ${zoom.y}px) scale(${zoom.s})` }
+);
+function clampZoom() {
+    const s = stage.value;
+    if (!s) return;
+    zoom.s = Math.min(5, Math.max(1, zoom.s));
+    const mx = ((zoom.s - 1) * s.clientWidth) / 2;
+    const my = ((zoom.s - 1) * s.clientHeight) / 2;
+    zoom.x = Math.min(mx, Math.max(-mx, zoom.x));
+    zoom.y = Math.min(my, Math.max(-my, zoom.y));
+}
+const zoomAnimating = ref(false);
+function zoomTo(s: number, px: number, py: number) {
+    const st = stage.value;
+    if (!st) return;
+    const r = st.getBoundingClientRect();
+    // Keeps the point tapped under the finger
+    const cx = px - r.left - r.width / 2;
+    const cy = py - r.top - r.height / 2;
+    const k = s / zoom.s;
+    zoomAnimating.value = !reducedMotion();
+    zoom.x = cx - (cx - zoom.x) * k;
+    zoom.y = cy - (cy - zoom.y) * k;
+    zoom.s = s;
+    clampZoom();
+    setTimeout(() => (zoomAnimating.value = false), 320);
+}
+function resetZoom(anim = true) {
+    zoomAnimating.value = anim && !reducedMotion() && zoom.s !== 1;
+    Object.assign(zoom, { s: 1, x: 0, y: 0 });
+    setTimeout(() => (zoomAnimating.value = false), 320);
+}
+
+// ---- Sharing (Stash's Sync): what the driver's viewer shows, the follower's shows ----
+
+const open = () => index.value !== null;
+syncState<boolean>(
+    'viewer.full',
+    () => (open() ? fullscreen.value : undefined),
+    (v) => {
+        if (v === true && !fullscreen.value) void setFullscreen(true);
+        else if (v !== true && fullscreen.value) void leaveFullscreen();
+    }
+);
+syncState<boolean>(
+    'viewer.chrome',
+    () => (open() && fullscreen.value ? chrome.value : undefined),
+    (v) => {
+        if (v !== undefined) chrome.value = v;
+    }
+);
+// The zoom as parts of the stage (screens differ in size)
+syncState<{ s: number; x: number; y: number }>(
+    'viewer.zoom',
+    () => {
+        const st = stage.value;
+        if (!open() || zoom.s === 1 || !st) return undefined;
+        return {
+            s: Math.round(zoom.s * 100) / 100,
+            x: Math.round((zoom.x / st.clientWidth) * 1000) / 1000,
+            y: Math.round((zoom.y / st.clientHeight) * 1000) / 1000,
+        };
+    },
+    (v) => {
+        const st = stage.value;
+        if (!v || !st) return void (zoom.s !== 1 && resetZoom());
+        zoomAnimating.value = !reducedMotion();
+        Object.assign(zoom, { s: v.s, x: v.x * st.clientWidth, y: v.y * st.clientHeight });
+        clampZoom();
+        setTimeout(() => (zoomAnimating.value = false), 320);
+    }
+);
+
+// ---- Split between the picture and the details ----
+
+const sideOk = useSideBySide(1100);
+const viewport = useViewport();
+const layout = computed<'side' | 'below'>(() => (props.side && sideOk.value ? 'side' : 'below'));
+/** The fold the split sits on (upright beside, across stacked): the hinge decides, no handle */
+const fold = computed(() => {
+    const f = viewport.value.fold;
+    return f && (f.dir === 'x') === (layout.value === 'side') ? f : null;
+});
+// The details' share of the room: their height under the picture, their width beside it
+const SPLIT = { below: { min: 0.15, max: 0.7 }, side: { min: 0.2, max: 0.6 } };
+const splitKey = (l: string) => `${kitApp().id}.viewer.split.${l}`;
+function readSplit(l: 'side' | 'below'): number | null {
+    try {
+        const v = Number(localStorage.getItem(splitKey(l)));
+        return v >= SPLIT[l].min && v <= SPLIT[l].max ? v : null;
+    } catch {
+        return null;
+    }
+}
+const splits = reactive<Record<'side' | 'below', number | null>>({
+    below: readSplit('below'),
+    side: readSplit('side'),
+});
+// Following: the driver's, shown but not kept
+const theirSplit = ref<{ l: 'side' | 'below'; r: number | null } | null>(null);
+/** The driver's split on your layout: theirs as is on the same layout (null: the default), else the
+ *  same place within each layout's range (a share of the width beside it, of the height below). */
+function mapSplit(t: { l: 'side' | 'below'; r: number | null }, l: 'side' | 'below'): number | null {
+    if (t.r === null || t.l === l) return t.r;
+    const from = SPLIT[t.l];
+    const to = SPLIT[l];
+    const k = Math.min(1, Math.max(0, (t.r - from.min) / (from.max - from.min)));
+    return Math.round((to.min + k * (to.max - to.min)) * 1000) / 1000;
+}
+// Following: the driver's split, never saved: yours comes back when the session ends
+const split = computed(() => (theirSplit.value ? mapSplit(theirSplit.value, layout.value) : splits[layout.value]));
+const splitStyle = computed(() =>
+    fold.value ? foldVars(fold.value) : split.value === null ? {} : { '--split': String(split.value) }
+);
+const body = ref<HTMLElement>();
+function setSplit(r: number | null, keep = true) {
+    const l = layout.value;
+    splits[l] = r === null ? null : Math.round(Math.min(SPLIT[l].max, Math.max(SPLIT[l].min, r)) * 1000) / 1000;
+    if (!keep) return;
+    try {
+        if (splits[l] === null) localStorage.removeItem(splitKey(l));
+        else localStorage.setItem(splitKey(l), String(splits[l]));
+    } catch {
+        // kept for this visit only
+    }
+}
+let splitting: number | null = null;
+// Where the finger caught the handle, from the sheet's edge: the edge keeps that distance from the
+// finger instead of jumping to it (the grip sits inside the sheet, below its top)
+let grab = 0;
+function sheetBox() {
+    return body.value?.querySelector<HTMLElement>('.sheet')?.getBoundingClientRect();
+}
+function splitDown(e: PointerEvent) {
+    (e.currentTarget as HTMLElement).setPointerCapture(e.pointerId);
+    splitting = e.pointerId;
+    const d = sheetBox();
+    grab = !d ? 0 : layout.value === 'side' ? e.clientX - d.left : e.clientY - d.top;
+    e.stopPropagation();
+}
+function splitMove(e: PointerEvent) {
+    if (splitting !== e.pointerId) return;
+    const r = body.value?.getBoundingClientRect();
+    const d = sheetBox();
+    if (!r || !d) return;
+    // The sheet's far edge stays put (the card's right, the sheet's bottom); the near edge follows the finger
+    setSplit(
+        layout.value === 'side' ? (d.right - (e.clientX - grab)) / r.width : (d.bottom - (e.clientY - grab)) / r.height,
+        false
+    );
+}
+function splitUp(e: PointerEvent) {
+    if (splitting !== e.pointerId) return;
+    splitting = null;
+    setSplit(splits[layout.value]);
+}
+/** Where the details stand now (auto height: measured) */
+function currentSplit(): number {
+    const r = body.value?.getBoundingClientRect();
+    const d = body.value?.querySelector<HTMLElement>('.sheet')?.getBoundingClientRect();
+    if (!r || !d) return 0.4;
+    return layout.value === 'side' ? d.width / r.width : d.height / r.height;
+}
+function splitKey2(e: KeyboardEvent) {
+    const grow: Record<string, number> =
+        layout.value === 'side' ? { ArrowLeft: 1, ArrowRight: -1 } : { ArrowUp: 1, ArrowDown: -1 };
+    const d = grow[e.key];
+    if (d) {
+        e.preventDefault();
+        e.stopPropagation();
+        setSplit((split.value ?? currentSplit()) + d * 0.04);
+    } else if (e.key === 'Home') {
+        e.preventDefault();
+        setSplit(null);
+    }
+}
+syncState<{ l: 'side' | 'below'; r: number | null }>(
+    'viewer.split',
+    // The default (never dragged) goes too, as null: a follower then sees the default, not their own
+    () => (open() && slots.details ? { l: layout.value, r: split.value } : undefined),
+    (v) => (theirSplit.value = v ?? null)
+);
+
+// ---- Pointers: swipe, pull down, taps, pinch ----
+
+const pointers = new Map<number, { x: number; y: number }>();
+let drag: {
+    x: number;
+    y: number;
+    t: number;
+    axis: 'x' | 'y' | null;
+    lastX: number;
+    lastY: number;
+    lastT: number;
+    vx: number;
+    vy: number;
+    zx: number;
+    zy: number;
+    skip: boolean;
+    onPlayer: boolean;
+} | null = null;
+let pinch: { d: number; s: number; mx: number; my: number; zx: number; zy: number } | null = null;
+let lastTap = 0;
+let tapTimer: ReturnType<typeof setTimeout> | undefined;
+const flash = ref<'prev' | 'next' | null>(null);
+
+function down(e: PointerEvent) {
+    if ((e.target as HTMLElement).closest('button, a, .no-swipe')) return;
+    pointers.set(e.pointerId, { x: e.clientX, y: e.clientY });
+    (e.currentTarget as HTMLElement).setPointerCapture?.(e.pointerId);
+    if (pointers.size === 2) {
+        // Two fingers: a pinch, never a swipe
+        const [a, b] = [...pointers.values()] as [{ x: number; y: number }, { x: number; y: number }];
+        pinch = {
+            d: Math.hypot(a.x - b.x, a.y - b.y) || 1,
+            s: zoom.s,
+            mx: (a.x + b.x) / 2,
+            my: (a.y + b.y) / 2,
+            zx: zoom.x,
+            zy: zoom.y,
+        };
+        if (drag?.axis === 'x') settle(0);
+        drag = null;
+        return;
+    }
+    // The player's toolbar keeps its pointer (marked .no-swipe, never reaches here); a tap on the
+    // picture of a video goes to the player
+    const onPlayer = Boolean((e.target as HTMLElement).closest('.m3p'));
+    const now = performance.now();
+    drag = {
+        x: e.clientX,
+        y: e.clientY,
+        t: now,
+        axis: null,
+        lastX: e.clientX,
+        lastY: e.clientY,
+        lastT: now,
+        vx: 0,
+        vy: 0,
+        zx: zoom.x,
+        zy: zoom.y,
+        skip: false,
+        onPlayer,
+    };
+    // A drag started while the edge hint shows confirms it, however long the finger takes
+    if (grouped.value) keepHint();
+    if (moving && drag.axis === null) {
+        // Caught mid-slide: let it finish where it was going
+        moving.finish();
+    }
+}
+function move(e: PointerEvent) {
+    if (!pointers.has(e.pointerId)) return;
+    pointers.set(e.pointerId, { x: e.clientX, y: e.clientY });
+    if (pinch && pointers.size >= 2) {
+        const [a, b] = [...pointers.values()] as [{ x: number; y: number }, { x: number; y: number }];
+        const s = Math.min(5, Math.max(1, (pinch.s * Math.hypot(a.x - b.x, a.y - b.y)) / pinch.d));
+        if (!fullscreen.value && s > 1.05) void enterFullscreen();
+        const st = stage.value!.getBoundingClientRect();
+        const cx = pinch.mx - st.left - st.width / 2;
+        const cy = pinch.my - st.top - st.height / 2;
+        const k = s / pinch.s;
+        zoom.s = s;
+        zoom.x = cx - (cx - pinch.zx) * k + ((a.x + b.x) / 2 - pinch.mx);
+        zoom.y = cy - (cy - pinch.zy) * k + ((a.y + b.y) / 2 - pinch.my);
+        clampZoom();
+        return;
+    }
+    const d = drag;
+    if (!d || d.skip) return;
+    const dx = e.clientX - d.x;
+    const dy = e.clientY - d.y;
+    const now = performance.now();
+    const dt = Math.max(1, now - d.lastT);
+    d.vx = (e.clientX - d.lastX) / dt;
+    d.vy = (e.clientY - d.lastY) / dt;
+    d.lastX = e.clientX;
+    d.lastY = e.clientY;
+    d.lastT = now;
+    if (zoom.s > 1) {
+        // Zoomed: the finger (or the mouse) pans the picture
+        zoom.x = d.zx + dx;
+        zoom.y = d.zy + dy;
+        clampZoom();
+        return;
+    }
+    if (e.pointerType === 'mouse') return;
+    d.axis ??= swipeAxis(dx, dy);
+    if (d.axis === 'x') {
+        const i = index.value ?? 0;
+        const edge = (dx > 0 && i <= 0 && !props.pagePrev) || (dx < 0 && i >= total.value - 1 && !props.pageNext);
+        // Towards a gallery's edge: it resists and the next (previous) post peeks in with the finger
+        const toward: 1 | -1 = dx < 0 ? 1 : -1;
+        const hinting = grouped.value && decide(toward, 'x').kind === 'hint';
+        const x = edge || hinting ? rubberBand(dx, width()) : dx;
+        setTrack(x);
+        if (grouped.value) dotsDrag.value = -x / width();
+        if (grouped.value) setPull(toward, hinting ? Math.abs(dx) / (width() * 0.25) : null);
+    } else if (d.axis === 'y' && grouped.value && (dy < 0 || decide(-1, 'y').kind === 'move')) {
+        // Up and down go from post to post (down at the first post still closes, below)
+        setTrack(0, dy * 0.6);
+    } else if (d.axis === 'y' && dy > 0) {
+        setTrack(0, dy * 0.6);
+        if (stage.value) stage.value.style.opacity = String(Math.max(0.4, 1 - dy / 600));
+    }
+}
+function up(e: PointerEvent) {
+    if (!pointers.has(e.pointerId)) return;
+    pointers.delete(e.pointerId);
+    if (grouped.value) letGoHint();
+    if (pinch) {
+        if (pointers.size < 2) pinch = null;
+        if (zoom.s < 1.05) resetZoom();
+        // The finger left on screen doesn't start a swipe
+        drag = null;
+        return;
+    }
+    const d = drag;
+    drag = null;
+    dotsDrag.value = null;
+    if (!d || d.skip) return;
+    const dx = e.clientX - d.x;
+    const dy = e.clientY - d.y;
+    if (grouped.value) setPull(1, null);
+    // Up or down far enough (or a flick): another post
+    if (d.axis === 'y' && grouped.value && zoom.s === 1 && e.pointerType !== 'mouse') {
+        const far =
+            Math.abs(dy) > Math.min(140, (stage.value?.clientHeight ?? window.innerHeight) * 0.18) ||
+            (Math.abs(d.vy) > 0.6 && Math.abs(dy) > 40 && Math.sign(d.vy) === Math.sign(dy));
+        if (far && jumpPost(dy < 0 ? 1 : -1, dy * 0.6)) return;
+    }
+    const moved = Math.hypot(dx, dy) > 10;
+    if (!moved && d.onPlayer && videoPlayer.value) return videoPlayer.value.tap(e);
+    if (!moved) return tap(e);
+    if (zoom.s > 1 || e.pointerType === 'mouse') return;
+    const st = stage.value;
+    const result = swipeDecision({
+        axis: d.axis,
+        dx,
+        dy,
+        vx: d.vx,
+        vy: d.vy,
+        width: st?.clientWidth ?? window.innerWidth,
+        height: st?.clientHeight ?? window.innerHeight,
+        hasPrev: canGo(-1),
+        hasNext: canGo(1),
+    });
+    const tx =
+        d.axis === 'x' ? (track.value ? new DOMMatrixReadOnly(getComputedStyle(track.value).transform).m41 : dx) : 0;
+    if (result === 'next') void go(1, tx);
+    else if (result === 'prev') void go(-1, tx);
+    else if (result === 'close') close();
+    else settle(tx, d.axis === 'y' && (dy > 0 || grouped.value) ? dy * 0.6 : 0);
+}
+function cancel(e: PointerEvent) {
+    pointers.delete(e.pointerId);
+    pinch = null;
+    if (grouped.value) {
+        setPull(1, null);
+        letGoHint();
+    }
+    if (drag) settle(0);
+    drag = null;
+    dotsDrag.value = null;
+}
+/** A tap: double (full screen, or zoom in full screen) or single (bars back, or the tap zones). */
+function tap(e: PointerEvent) {
+    const now = performance.now();
+    if (now - lastTap < 300) {
+        lastTap = 0;
+        clearTimeout(tapTimer);
+        if (!fullscreen.value) void enterFullscreen();
+        else if (zoom.s > 1) resetZoom();
+        else zoomTo(2, e.clientX, e.clientY);
+        return;
+    }
+    lastTap = now;
+    const x = e.clientX;
+    const w = stage.value?.clientWidth ?? window.innerWidth;
+    const left = stage.value?.getBoundingClientRect().left ?? 0;
+    clearTimeout(tapTimer);
+    tapTimer = setTimeout(() => {
+        // Waits to be sure it's not the first of a double tap
+        if (props.tapZones && zoom.s === 1 && e.pointerType !== 'mouse') {
+            const third = (x - left) / w;
+            if (third < 1 / 3 && canGo(-1)) return zone('prev');
+            if (third > 2 / 3 && canGo(1)) return zone('next');
+        }
+        if (fullscreen.value) chrome.value = !chrome.value;
+    }, 300);
+}
+function zone(d: 'prev' | 'next') {
+    flash.value = d;
+    setTimeout(() => flash.value === d && (flash.value = null), 260);
+    void go(d === 'next' ? 1 : -1);
+}
+
+// ---- The "more" menu (phones) ----
+
+const narrow = ref(false);
+const mq = window.matchMedia('(max-width: 600px)');
+narrow.value = mq.matches;
+const onMq = () => (narrow.value = mq.matches);
+mq.addEventListener('change', onMq);
+onBeforeUnmount(() => mq.removeEventListener('change', onMq));
+const menuOpen = ref(false);
+const menuBtn = ref<HTMLElement>();
+function outside(e: PointerEvent) {
+    if (!menuOpen.value) return;
+    const t = e.target as HTMLElement;
+    if (!t.closest('.vmenu') && !menuBtn.value?.contains(t)) menuOpen.value = false;
+}
+
+const countText = computed(() => {
+    if (shown.value === null) return '';
+    if (atEnd.value) return props.countLabel || kt('mvEnd');
+    return `${shown.value + 1} / ${props.items.length}`;
+});
+const progressValue = computed(() =>
+    index.value === null || !props.items.length ? 0 : Math.min(1, (index.value + 1) / props.items.length)
+);
+</script>
+
+<template>
+    <dialog
+        ref="el"
+        class="viewer"
+        :class="{
+            full: fullscreen,
+            bare: fullscreen && !chrome,
+            side: layout === 'side',
+            'fold-x': fold?.dir === 'x',
+            'fold-y': fold?.dir === 'y',
+            flying,
+        }"
+        :aria-label="kt('mvViewer')"
+        @close="index = null"
+        @cancel="onCancel"
+        @keydown="onKey"
+        @pointerdown.capture="outside"
+    >
+        <div ref="veil" class="veil" aria-hidden="true" />
+        <header ref="barEl" class="bar">
+            <button v-tip="kt('close')" type="button" class="icon-btn st" :aria-label="kt('close')" @click="close">
+                <Icon name="close" />
+            </button>
+            <span class="title ellipsis">{{ atEnd || turning ? '' : (item?.title ?? '') }}</span>
+            <span v-if="shown !== null" class="count small"
+                ><RollingText v-if="!atEnd" :text="countText" /><template v-else>{{ countText }}</template></span
+            >
+            <span class="acts">
+                <slot name="actions" :item="item" :index="index" />
+                <slot v-if="!narrow" name="more" :item="item" :index="index" :in-menu="false" />
+                <button
+                    v-tip="fullscreen ? kt('mvLeaveFullScreen') : kt('mvFullScreen')"
+                    type="button"
+                    class="icon-btn st"
+                    :aria-label="fullscreen ? kt('mvLeaveFullScreen') : kt('mvFullScreen')"
+                    @click="toggleFullscreen"
+                >
+                    <Icon :name="fullscreen ? 'fullscreenExit' : 'fullscreen'" />
+                </button>
+                <button
+                    v-if="narrow && $slots.more && item"
+                    ref="menuBtn"
+                    v-tip="kt('mvMore')"
+                    type="button"
+                    class="icon-btn st"
+                    :aria-label="kt('mvMore')"
+                    aria-haspopup="menu"
+                    :aria-expanded="menuOpen"
+                    @click="menuOpen = !menuOpen"
+                >
+                    <Icon name="more" />
+                </button>
+            </span>
+            <span v-if="progress && index !== null" class="progress" aria-hidden="true"
+                ><span :style="{ transform: `scaleX(${progressValue})` }"
+            /></span>
+        </header>
+        <Transition name="vmenu">
+            <div v-if="narrow && menuOpen && item" class="vmenu" role="menu" @click="menuOpen = false">
+                <slot name="more" :item="item" :index="index" :in-menu="true" />
+            </div>
+        </Transition>
+
+        <div
+            ref="body"
+            class="body"
+            :class="{ split: split !== null && !fold, 'has-sheet': !!$slots.details && !!item }"
+            :style="splitStyle"
+        >
+            <div
+                ref="stage"
+                class="stage"
+                @pointerdown="down"
+                @pointermove="move"
+                @pointerup="up"
+                @pointercancel="cancel"
+                @dblclick.prevent
+            >
+                <div ref="track" class="track" :class="{ 'hide-cur': hideCur }">
+                    <div
+                        v-for="n in slides"
+                        :key="n"
+                        class="slide"
+                        :class="{ cur: n === shown }"
+                        :style="{ transform: `translateX(calc(${n - (shown ?? 0)} * (100% + ${GAP}px)))` }"
+                        :aria-hidden="n !== shown"
+                    >
+                        <div v-if="n >= items.length" class="end-slide"><slot name="end" /></div>
+                        <div
+                            v-else
+                            class="box"
+                            :class="{ sized: ratioOf(items[n]!) !== null }"
+                            :style="boxStyle(items[n]!)"
+                        >
+                            <div class="zoomer" :class="{ eased: zoomAnimating }" :style="n === shown ? zoomStyle : {}">
+                                <template v-if="items[n]!.kind === 'image'">
+                                    <img
+                                        v-if="items[n]!.poster && !loaded.has(items[n]!.src)"
+                                        class="pic low"
+                                        :src="items[n]!.poster"
+                                        alt=""
+                                        draggable="false"
+                                        @load="measured(items[n]!.poster!, $event)"
+                                    />
+                                    <img
+                                        v-if="items[n]!.src"
+                                        :key="items[n]!.src"
+                                        class="pic"
+                                        :class="{ in: loaded.has(items[n]!.src) }"
+                                        :src="items[n]!.src"
+                                        :alt="items[n]!.title ?? ''"
+                                        draggable="false"
+                                        @load="(measured(items[n]!.src, $event), loaded.add(items[n]!.src))"
+                                    />
+                                    <span
+                                        v-if="!items[n]!.src || (!items[n]!.poster && !loaded.has(items[n]!.src))"
+                                        class="wait"
+                                        ><ShapeLoader small :label="kt('loading')"
+                                    /></span>
+                                </template>
+                                <component
+                                    :is="player"
+                                    v-else-if="n === shown"
+                                    :key="items[n]!.src"
+                                    :ref="setPlayer(n)"
+                                    class="pic in vid"
+                                    v-bind="playerProps?.(items[n]!) ?? {}"
+                                    :source="sourceOf(items[n]!)"
+                                    :poster="items[n]!.poster"
+                                    :label="items[n]!.title ? kt('mvVideoNamed', items[n]!.title) : kt('mvVideo')"
+                                    autoplay
+                                    loop
+                                    managed-fullscreen
+                                    :fullscreen="fullscreen"
+                                    delegate-taps
+                                    @fullscreen="toggleFullscreen"
+                                    @chrome="onPlayerChrome"
+                                    @size="(w: number, h: number) => videoSize(items[n]!, w, h)"
+                                />
+                                <img
+                                    v-else-if="items[n]!.poster"
+                                    class="pic in"
+                                    :src="items[n]!.poster"
+                                    alt=""
+                                    draggable="false"
+                                />
+                            </div>
+                        </div>
+                    </div>
+                    <!-- The next (or previous) page, beside the last (or first) item -->
+                    <div
+                        v-for="d in turnSides"
+                        :key="`turn${d}`"
+                        class="slide"
+                        :style="{ transform: `translateX(calc(${d} * (100% + ${GAP}px)))` }"
+                        aria-hidden="true"
+                    >
+                        <div class="end-slide turn">
+                            <ShapeLoader v-if="turning === d" :label="kt('mvLoadingPage')" />
+                            <Icon v-else :name="d > 0 ? 'chevronRight' : 'chevronLeft'" :size="28" />
+                            <span>{{ turning === d ? turnLabel : d > 0 ? pageNext : pagePrev }}</span>
+                        </div>
+                    </div>
+                </div>
+                <span v-if="tapZones" class="zone l" :class="{ on: flash === 'prev' }" aria-hidden="true" />
+                <span v-if="tapZones" class="zone r" :class="{ on: flash === 'next' }" aria-hidden="true" />
+                <!-- The app's own layer over the stage (Stash: a post's dots and the next post peeking in) -->
+                <slot name="overlay" :group="group" :bare="fullscreen && !chrome" :fullscreen="fullscreen" />
+                <button
+                    v-if="canGo(-1)"
+                    v-tip="index === 0 && pagePrev ? kt('mvPreviousPage') : kt('mvPrevious')"
+                    type="button"
+                    class="nav prev st"
+                    :aria-label="index === 0 && pagePrev ? kt('mvPreviousPage') : kt('mvPrevious')"
+                    @click="go(-1)"
+                >
+                    <Icon name="chevronLeft" :size="28" />
+                </button>
+                <button
+                    v-if="canGo(1)"
+                    v-tip="index === total - 1 && pageNext ? kt('mvNextPage') : kt('mvNext')"
+                    type="button"
+                    class="nav next st"
+                    :aria-label="index === total - 1 && pageNext ? kt('mvNextPage') : kt('mvNext')"
+                    @click="go(1)"
+                >
+                    <Icon name="chevronRight" :size="28" />
+                </button>
+            </div>
+            <div v-if="$slots.details && item" class="sheet" :style="darkRoles">
+                <div
+                    v-if="!fold"
+                    v-tip="kt('mvDragToResize')"
+                    class="splitter no-swipe"
+                    role="separator"
+                    tabindex="0"
+                    :aria-orientation="layout === 'side' ? 'vertical' : 'horizontal'"
+                    :aria-label="kt('mvResize')"
+                    :aria-valuenow="Math.round((split ?? 0.4) * 100)"
+                    aria-valuemin="15"
+                    aria-valuemax="70"
+                    @pointerdown="splitDown"
+                    @pointermove="splitMove"
+                    @pointerup="splitUp"
+                    @pointercancel="splitUp"
+                    @dblclick="setSplit(null)"
+                    @keydown="splitKey2"
+                >
+                    <span class="grip" />
+                </div>
+                <div class="details"><slot name="details" :item="item" :index="shown" /></div>
+            </div>
+        </div>
+        <footer v-if="$slots.footer && item" ref="footEl" class="foot">
+            <slot name="footer" :item="item" :index="index" />
+        </footer>
+    </dialog>
+</template>
+
+<style scoped>
+.viewer {
+    width: 100vw;
+    max-width: none;
+    height: 100dvh;
+    max-height: none;
+    margin: 0;
+    padding: 0;
+    border: none;
+    background: var(--stage);
+    color: var(--on-stage);
+    display: none;
+    flex-direction: column;
+    overscroll-behavior: contain;
+    overflow: hidden;
+}
+.viewer[open] {
+    display: flex;
+}
+.viewer::backdrop {
+    background: var(--stage);
+}
+/* Flying from or to a tile: the page shows through while the veil (the stage's colour) fades */
+.viewer.flying {
+    background: transparent;
+}
+.viewer.flying::backdrop {
+    background: transparent;
+}
+.veil {
+    position: fixed;
+    z-index: -1;
+    inset: 0;
+    background: var(--stage);
+    pointer-events: none;
+}
+.hide-cur .slide.cur .box {
+    visibility: hidden;
+}
+/* The bar: in the flow, the picture starts under it. Full screen: over the picture, and gone
+   until a tap brings it back */
+.bar {
+    position: relative;
+    z-index: 3;
+    flex: none;
+    display: flex;
+    align-items: center;
+    gap: 4px;
+    min-height: 52px;
+    padding: max(6px, env(safe-area-inset-top)) 6px 6px 4px;
+    background: var(--stage);
+    transition:
+        opacity 0.2s var(--ease),
+        translate 0.25s var(--ease-decel);
+}
+.full .bar {
+    position: absolute;
+    inset: 0 0 auto;
+    background: linear-gradient(color-mix(in srgb, var(--stage) 70%, transparent), transparent);
+}
+.bare .bar {
+    opacity: 0;
+    translate: 0 -12px;
+    pointer-events: none;
+}
+.bar .icon-btn,
+.bar :deep(.icon-btn) {
+    color: var(--on-stage);
+}
+.title {
+    flex: 1;
+    min-width: 0;
+    font-size: 15px;
+    padding-left: 2px;
+}
+.count {
+    flex: none;
+    opacity: 0.8;
+    font-variant-numeric: tabular-nums;
+    padding: 0 4px;
+}
+.acts {
+    display: flex;
+    align-items: center;
+    gap: 2px;
+    flex: none;
+}
+.progress {
+    position: absolute;
+    left: 0;
+    right: 0;
+    bottom: 0;
+    height: 3px;
+    background: color-mix(in srgb, var(--on-stage) 14%, transparent);
+}
+.progress > span {
+    display: block;
+    height: 100%;
+    background: var(--primary);
+    transform-origin: left;
+    transition: transform 0.35s var(--ease-decel);
+}
+/* The "more" menu of a phone: under the bar, on the right */
+.vmenu {
+    position: absolute;
+    z-index: 4;
+    top: calc(max(6px, env(safe-area-inset-top)) + 48px);
+    right: 8px;
+    min-width: 200px;
+    display: flex;
+    flex-direction: column;
+    padding: 6px 0;
+    border-radius: 16px;
+    background: var(--stage-menu);
+    box-shadow: 0 6px 24px color-mix(in srgb, var(--stage) 50%, transparent);
+    transform-origin: top right;
+}
+.vmenu :deep(> button),
+.vmenu :deep(> a),
+.vmenu :deep(> span > button) {
+    display: flex;
+    align-items: center;
+    justify-content: flex-start;
+    gap: 12px;
+    width: 100%;
+    height: 48px;
+    padding: 0 16px;
+    border: none;
+    border-radius: 0;
+    background: none;
+    color: var(--on-stage);
+    font: inherit;
+    font-size: 14px;
+    text-decoration: none;
+    cursor: pointer;
+}
+.vmenu-enter-active {
+    transition:
+        opacity 0.15s var(--ease),
+        scale 0.2s var(--ease-decel);
+}
+.vmenu-leave-active {
+    transition: opacity 0.12s var(--ease);
+}
+.vmenu-enter-from {
+    opacity: 0;
+    scale: 0.92;
+}
+.vmenu-leave-to {
+    opacity: 0;
+}
+.body {
+    flex: 1;
+    min-height: 0;
+    display: flex;
+    flex-direction: column;
+}
+/* Side by side (lib/sideBySide.ts decides): the details on a card at the right, 16 px from the edges;
+   the stage and the slides run on under it (the picture and the arrows keep to its left). Narrower
+   than the old desktop width, the card takes at most 45 % */
+.side .body {
+    position: relative;
+    flex-direction: row;
+    --sheet-w: min(400px, 45%);
+}
+.side .body.split {
+    --sheet-w: calc(var(--split) * 100%);
+}
+.side .sheet {
+    position: absolute;
+    top: 0;
+    right: 16px;
+    bottom: 16px;
+    width: var(--sheet-w);
+    height: auto;
+    max-height: none;
+    margin: 0;
+    border-radius: 28px;
+}
+.side .body.split .sheet {
+    height: auto;
+}
+.side .has-sheet .slide {
+    padding: 0 calc(var(--sheet-w) + 32px) 0 0;
+}
+.side .has-sheet .next {
+    right: calc(var(--sheet-w) + 24px);
+}
+.side .splitter {
+    position: absolute;
+    inset: 0 auto 0 0;
+    width: 16px;
+    height: auto;
+    cursor: col-resize;
+}
+.side .splitter .grip {
+    width: 4px;
+    height: 40px;
+}
+.side .details {
+    padding: 16px 20px 16px 24px;
+}
+/* A fold with the hinge upright (lib/fold.ts): the card on the second side, 16 px inside it; the
+   picture on the first, up to the hinge */
+.fold-x .body {
+    --sheet-w: calc(100% - var(--fold-b) - 32px);
+}
+.fold-x .has-sheet .slide {
+    padding-right: calc(100% - var(--fold-a));
+}
+.fold-x .has-sheet .next {
+    right: calc(100% - var(--fold-a) + 8px);
+}
+.fold-x .details {
+    padding-left: 20px;
+}
+/* A fold with the hinge across (tabletop): the picture above it, the details filling the lower side */
+.fold-y .sheet {
+    box-sizing: border-box;
+    max-height: none;
+    height: calc(100dvh - var(--fold-a));
+    margin-top: 0;
+    padding-top: calc(var(--fold-b) - var(--fold-a) + 12px);
+    border-radius: 0;
+}
+.fold-y .has-sheet .slide {
+    padding-bottom: 0;
+}
+.stage {
+    position: relative;
+    flex: 1;
+    min-width: 0;
+    min-height: 0;
+    overflow: hidden;
+    touch-action: none;
+    user-select: none;
+    -webkit-user-select: none;
+}
+.track {
+    position: absolute;
+    inset: 0;
+    will-change: transform;
+}
+.slide {
+    position: absolute;
+    inset: 0;
+    display: grid;
+    place-items: center;
+    container-type: size;
+}
+/* The box: the item's shape (when known) fitted in the stage; both pictures fill it the same way,
+   so the full one replaces the low one without moving */
+.box {
+    position: relative;
+    width: 100%;
+    height: 100%;
+}
+.box.sized {
+    width: min(100cqw, 100cqh * var(--r));
+    height: auto;
+    aspect-ratio: var(--r);
+    max-height: 100cqh;
+}
+.zoomer {
+    position: absolute;
+    inset: 0;
+    transform-origin: center;
+}
+.zoomer.eased {
+    transition: transform 0.3s var(--ease-decel);
+}
+.pic {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    object-fit: contain;
+    -webkit-user-drag: none;
+}
+/* An HDR picture comes up in standard range, like its thumbnail, and lights up slowly once it has
+   landed (the brightness, not only the picture, would otherwise jump at the swap) */
+.pic:not(.low) {
+    opacity: 0;
+    dynamic-range-limit: standard;
+    transition:
+        opacity 0.2s var(--ease),
+        dynamic-range-limit 1.2s var(--ease) 0.2s;
+}
+.pic.in {
+    opacity: 1;
+    dynamic-range-limit: no-limit;
+}
+.viewer.flying .pic {
+    dynamic-range-limit: standard;
+}
+.pic.low {
+    filter: blur(6px);
+}
+.box.sized .pic.low {
+    /* Blur bleeds past the edges: clipped to the box */
+    clip-path: inset(0);
+}
+.vid {
+    background: var(--stage);
+}
+.wait {
+    position: absolute;
+    inset: 0;
+    display: grid;
+    place-items: center;
+    background: color-mix(in srgb, var(--on-stage) 4%, transparent);
+    border-radius: 4px;
+}
+.end-slide {
+    display: grid;
+    place-items: center;
+    width: 100%;
+    height: 100%;
+    padding: 24px;
+}
+/* The page slide: a loader (or the arrow while dragged towards it) and the page's name */
+.end-slide.turn {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 12px;
+    font-size: 15px;
+    color: color-mix(in srgb, var(--on-stage) 80%, transparent);
+}
+/* The one-line footer: the top bar's twin under the picture (same surface, height and type), never
+   resized; in full screen it comes and goes with the bar */
+.foot {
+    position: relative;
+    z-index: 3;
+    flex: none;
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    min-height: 52px;
+    padding: 6px 16px max(6px, env(safe-area-inset-bottom));
+    background: var(--stage);
+    font-size: 15px;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    transition:
+        opacity 0.2s var(--ease),
+        translate 0.25s var(--ease-decel);
+}
+.full .foot {
+    position: absolute;
+    inset: auto 0 0;
+    background: linear-gradient(transparent, color-mix(in srgb, var(--stage) 70%, transparent));
+}
+.bare .foot {
+    opacity: 0;
+    translate: 0 12px;
+    pointer-events: none;
+}
+.zone {
+    position: absolute;
+    top: 0;
+    bottom: 0;
+    width: 33.3%;
+    pointer-events: none;
+    opacity: 0;
+    transition: opacity 0.25s var(--ease);
+}
+.zone.l {
+    left: 0;
+    background: linear-gradient(to right, color-mix(in srgb, var(--on-stage) 14%, transparent), transparent);
+}
+.zone.r {
+    right: 0;
+    background: linear-gradient(to left, color-mix(in srgb, var(--on-stage) 14%, transparent), transparent);
+}
+.zone.on {
+    opacity: 1;
+    transition-duration: 0.06s;
+}
+.nav {
+    position: absolute;
+    z-index: 2;
+    top: 50%;
+    translate: 0 -50%;
+    display: grid;
+    place-items: center;
+    width: 48px;
+    height: 48px;
+    border: none;
+    border-radius: 24px;
+    background: color-mix(in srgb, var(--stage) 45%, transparent);
+    color: var(--on-stage);
+    cursor: pointer;
+    transition: opacity 0.2s var(--ease);
+}
+.prev {
+    left: 8px;
+}
+.next {
+    right: 8px;
+}
+.bare .nav {
+    opacity: 0;
+    pointer-events: none;
+}
+@media (hover: none) {
+    .nav {
+        display: none;
+    }
+}
+/* The details on a solid surface, like the editor's controls: a sheet with 28 px top corners on a
+   phone, laid 28 px over the stage, which runs on under its corners (the picture fits above them) */
+.sheet {
+    position: relative;
+    z-index: 2;
+    flex: none;
+    display: flex;
+    flex-direction: column;
+    max-height: 40dvh;
+    height: var(--viewer-details, auto);
+    margin-top: -28px;
+    border-radius: 28px 28px 0 0;
+    overflow: hidden;
+    background: var(--sc);
+    color: var(--on-surface);
+}
+/* The picture fits above the corners; the slide (and the stage) goes on under them */
+.has-sheet .slide {
+    padding-bottom: 28px;
+}
+.details {
+    flex: 1;
+    min-height: 0;
+    overflow-y: auto;
+    overscroll-behavior: contain;
+    padding: 0 16px calc(12px + env(safe-area-inset-bottom));
+}
+.full .sheet {
+    display: none;
+}
+.full .has-sheet .slide {
+    padding: 0;
+}
+.full .has-sheet .next {
+    right: 8px;
+}
+.body.split .sheet {
+    max-height: none;
+    height: calc(var(--split) * 100%);
+}
+/* The handle: the sheet's grip at its top (a line along the card's edge on a wide screen), a wide
+   target that takes its own pointer */
+.splitter {
+    z-index: 1;
+    flex: none;
+    display: grid;
+    place-items: center;
+    height: 24px;
+    cursor: row-resize;
+    touch-action: none;
+}
+.splitter .grip {
+    width: 32px;
+    height: 4px;
+    border-radius: 2px;
+    background: color-mix(in srgb, var(--on-sv) 40%, transparent);
+    transition:
+        background 0.15s var(--ease),
+        scale 0.15s var(--ease);
+}
+.splitter:hover .grip,
+.splitter:focus-visible .grip,
+.splitter:active .grip {
+    background: var(--primary);
+    scale: 1.2;
+}
+@media (max-width: 420px) {
+    .bar {
+        gap: 0;
+    }
+    .bar .icon-btn,
+    .bar :deep(.icon-btn),
+    .acts :deep(.act) {
+        width: 36px;
+    }
+}
+@media (prefers-reduced-motion: reduce) {
+    .viewer[open] {
+        animation: none;
+    }
+    .pic,
+    .bar,
+    .foot,
+    .zoomer.eased,
+    .progress > span {
+        transition: none;
+    }
+}
+</style>

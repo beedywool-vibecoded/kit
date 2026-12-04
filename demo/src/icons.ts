@@ -5,6 +5,12 @@ import type { IconMap } from '@beedywool/kit';
 export const ICONS = {
     widgets: 'widgets',
     video: 'movie',
+    location: 'location_on',
+    // The editor's demo stickers (glyphStickers)
+    favorite: 'favorite',
+    pets: 'pets',
+    mood: 'mood',
+    celebration: 'celebration',
 } as const satisfies IconMap;
 
 declare module '@beedywool/kit/lib/icons' {

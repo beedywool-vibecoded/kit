@@ -310,6 +310,14 @@ the left pane up to the hinge and the gap over it (`.page.split`, `.pane-l`, `.p
 search or the list on the left, the detail on the right, nothing on the hinge. Dialogs open in
 the right half.
 
+**Media side by side** (`lib/sideBySide.ts`, `MediaViewer`, `MediaEditor`): the viewer's details and
+the editor's tools go beside the picture when the screen is wide enough and not tall and narrow:
+from the layout's desktop width (viewer 1100 px, editor 900 px), and from 600 px when the screen is at
+least 4/5 as wide as tall (an open foldable ≈ 0.83–1.2, a tablet or phone on its side; a tablet upright,
+3/4, stays stacked). A fold the browser reports (`readFold()`, either way) puts the split on the hinge:
+the picture on one side, the details or tools on the other. Settings → Appearance shows
+`SideBySideSetting` (Automatic / Always from 600 px / Never below 1100 px), kept per device.
+
 ### Jump scan
 
 `node tools/jumpscan.mjs <base> [--only a,b] [--shots dir] [--json out] [--verbose]` opens every

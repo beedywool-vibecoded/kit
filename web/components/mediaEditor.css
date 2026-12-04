@@ -1,0 +1,193 @@
+/* The editor's shared pieces (components/editor), imported by MediaEditor.vue. Every tool's panel is
+   built from the same parts, on one grid (docs/editor.md, "Layout"):
+   - .ed-panel: the panel's column, rows 8 px apart; the dock's height is the panel's own (it glides
+     when the tool changes), so there is no empty band above or below;
+   - EditorDial: the name and value (once), then the ruler;
+   - .ed-row: one row of options; on a phone it scrolls sideways edge to edge, its ends fading
+     (data-hscroll) and centred when it fits; in the side column it wraps, centred;
+   - .ed-ib: a 48 px icon button; .ed-round: a 48 px round choice (an icon), .ed-opt: a round choice
+     with its name under it, .ed-chip: a text chip. One chosen style everywhere: --secc. */
+.ed-panel {
+    display: flex;
+    flex-direction: column;
+    justify-content: center;
+    gap: 8px;
+    width: 100%;
+    max-width: 560px;
+    margin: 0 auto;
+}
+.editor.side .ed-panel {
+    max-width: none;
+    gap: 16px;
+}
+.ed-row {
+    display: flex;
+    align-items: center;
+    justify-content: safe center;
+    gap: 8px;
+    min-height: 48px;
+    margin: 0 -16px;
+    /* room for a ring around a round choice: the sideways scroll clips the row's top and bottom */
+    padding: 4px 16px;
+    overflow-x: auto;
+    overscroll-behavior-x: contain;
+    scroll-padding: 0 16px;
+}
+.editor.side .ed-row {
+    flex-wrap: wrap;
+    margin: 0;
+    padding: 4px 0;
+    overflow: visible;
+}
+.ed-ib {
+    position: relative;
+    flex: none;
+    display: inline-grid;
+    place-items: center;
+    width: 48px;
+    height: 48px;
+    padding: 0;
+    border: none;
+    border-radius: 24px;
+    background: transparent;
+    color: var(--on-surface);
+    cursor: pointer;
+}
+.ed-ib.small-ib {
+    width: 40px;
+    height: 40px;
+}
+.ed-ib:disabled {
+    opacity: 0.38;
+    cursor: default;
+}
+/* A round choice: chosen in --secc; `changed` adds a ring in the accent (Adjust's settings) */
+.ed-round {
+    position: relative;
+    flex: none;
+    display: grid;
+    place-items: center;
+    width: 48px;
+    height: 48px;
+    padding: 0;
+    border: 1px solid var(--outline-v);
+    border-radius: 24px;
+    background: transparent;
+    color: var(--on-surface);
+    cursor: pointer;
+    transition:
+        background 0.2s var(--ease),
+        color 0.2s var(--ease),
+        border-color 0.2s var(--ease);
+}
+.ed-round.on {
+    border-color: transparent;
+    background: var(--secc);
+    color: var(--on-secc);
+}
+.ed-round.changed {
+    border-color: transparent;
+    box-shadow:
+        0 0 0 2px var(--sc),
+        0 0 0 4px var(--primary);
+}
+/* A round choice with its name under it (Markup's tools, the censors) */
+.ed-opt {
+    flex: none;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 4px;
+    min-width: 56px;
+    padding: 0 2px;
+    border: none;
+    background: none;
+    color: var(--on-sv);
+    font: inherit;
+    font-size: 12px;
+    font-weight: 500;
+    white-space: nowrap;
+    cursor: pointer;
+}
+.ed-opt > .ed-ico {
+    display: grid;
+    place-items: center;
+    width: 48px;
+    height: 32px;
+    border-radius: 16px;
+    color: var(--on-surface);
+    transition:
+        background 0.2s var(--ease),
+        color 0.2s var(--ease);
+}
+.ed-opt.on {
+    color: var(--on-surface);
+}
+.ed-opt.on > .ed-ico {
+    background: var(--secc);
+    color: var(--on-secc);
+}
+.ed-chip {
+    flex: none;
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    height: 36px;
+    padding: 0 14px;
+    border: 1px solid var(--outline-v);
+    border-radius: 18px;
+    background: transparent;
+    color: var(--on-surface);
+    font: inherit;
+    font-size: 13px;
+    font-weight: 600;
+    white-space: nowrap;
+    cursor: pointer;
+    transition:
+        background 0.2s var(--ease),
+        color 0.2s var(--ease),
+        border-color 0.2s var(--ease);
+}
+.ed-chip.on {
+    border-color: transparent;
+    background: var(--secc);
+    color: var(--on-secc);
+}
+/* Choices that belong together inside a row (Crop's shapes): on their own line in the side column */
+.ed-group {
+    flex: none;
+    display: flex;
+    gap: 8px;
+}
+.editor.side .ed-group {
+    flex: 1 1 100%;
+    flex-wrap: wrap;
+    justify-content: center;
+}
+/* Choices of one size (Adjust's settings, stickers, filters): a grid in the side column, its lines
+   starting at the same left edge, the whole grid centred */
+.editor.side .ed-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, var(--cell, 48px));
+    justify-content: center;
+    gap: 8px;
+}
+/* What to add (Markup's bottom row) comes first in the side column, its choices under it */
+.editor.side .ed-first {
+    order: -1;
+}
+.ed-divider {
+    flex: none;
+    width: 1px;
+    height: 24px;
+    background: var(--outline-v);
+}
+.editor.side .ed-divider {
+    display: none;
+}
+.ed-note {
+    margin: 0;
+    color: var(--on-sv);
+    font-size: 13px;
+    text-align: center;
+}
