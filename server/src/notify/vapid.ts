@@ -1,4 +1,5 @@
-// VAPID keys (RFC 8292) for push notifications: VAPID_PUBLIC_KEY / VAPID_PRIVATE_KEY (base64url,
+// VAPID keys (RFC 8292) for push notifications: VAPID_PUBLIC_KEY / VAPID_PRIVATE_KEY (base64url, read
+// through env(): an app's old prefixed names, LOCK_VAPID_PUBLIC_KEY…, still work;
 // `npx web-push generate-vapid-keys`) or, when unset, generated once into DATA_DIR/vapid.json
 // (mode 0600). New keys invalidate the existing subscriptions: browsers subscribe again the next
 // time the app opens.
@@ -18,7 +19,7 @@ const B64URL = /^[A-Za-z0-9_-]+$/;
 let cached: Vapid | null = null;
 
 function subject(): string {
-    const set = (process.env.VAPID_SUBJECT ?? '').trim();
+    const set = (env('VAPID_SUBJECT') ?? '').trim();
     if (set) {
         if (!/^(mailto:\S+@\S+|https:\/\/\S+)$/.test(set))
             throw new Error('VAPID_SUBJECT must be a mailto: address or an https:// URL.');
@@ -31,8 +32,8 @@ function subject(): string {
 
 export function vapid(): Vapid {
     if (cached) return cached;
-    const pub = (process.env.VAPID_PUBLIC_KEY ?? '').trim();
-    const priv = (process.env.VAPID_PRIVATE_KEY ?? '').trim();
+    const pub = (env('VAPID_PUBLIC_KEY') ?? '').trim();
+    const priv = (env('VAPID_PRIVATE_KEY') ?? '').trim();
     if (pub || priv) {
         if (!pub || !priv) throw new Error('Set both VAPID_PUBLIC_KEY and VAPID_PRIVATE_KEY, or neither.');
         if (!B64URL.test(pub) || Buffer.from(pub, 'base64url').length !== 65)

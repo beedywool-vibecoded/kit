@@ -1,6 +1,6 @@
 // Web Push notifications, optional: an app that uses them imports this module (and adds web-push to
 // its dependencies); one that doesn't never loads it.
-export { notifyRouter, validEndpoint, keyOf, type PushOptions } from './routes.ts';
+export { notifyRouter, validEndpoint, keyOf, type PushOptions, type TestNotice } from './routes.ts';
 export { notifyUser, notifiableOwners, deliver, payloadFor, sender, type Notice, type PushPayload } from './send.ts';
 export { vapid, type Vapid } from './vapid.ts';
 export {
@@ -21,6 +21,7 @@ export {
     launcherLinks,
     linkedOwners,
     relayToLauncher,
+    relayToKey,
     relayer,
     viaLauncher,
     isKey,

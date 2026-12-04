@@ -55,21 +55,31 @@ export const keyOf = (v: unknown, bytes: number) => {
     return v.replace(/=+$/, '');
 };
 
+export interface TestNotice {
+    title: string;
+    body: string;
+    url?: string;
+}
+
 export interface PushOptions {
     /** Who the subscription belongs to (default: the signed-in account's sub). */
     ownerOf?: (req: Request) => string;
-    /** The test notification, in the app's words (default: the app's name, "Notifications are on"). */
-    testNotice?: { title: string; body: string; url?: string };
+    /** The test notification, in the app's words (default: the app's name, "Notifications are on").
+     *  A function when it depends on the request (Lock: a keyholder link's test opens its own page). */
+    testNotice?: TestNotice | ((req: Request) => TestNotice);
 }
 
 export function notifyRouter(opts: PushOptions = {}) {
     const push = Router();
     const owner = opts.ownerOf ?? ((req: Request) => req.user!.sub);
-    const test = () => ({
-        title: opts.testNotice?.title ?? app().appName,
-        body: opts.testNotice?.body ?? msg('push.testBody'),
-        url: opts.testNotice?.url ?? '/settings',
-    });
+    const test = (req: Request) => {
+        const t = typeof opts.testNotice === 'function' ? opts.testNotice(req) : opts.testNotice;
+        return {
+            title: t?.title ?? app().appName,
+            body: t?.body ?? msg('push.testBody'),
+            url: t?.url ?? '/settings',
+        };
+    };
 
     push.get('/key', (_req, res) => {
         res.json({ publicKey: vapid().publicKey });
@@ -100,7 +110,7 @@ export function notifyRouter(opts: PushOptions = {}) {
     push.post('/test', async (req, res) => {
         const sub = typeof req.body?.endpoint === 'string' ? getSub(owner(req), req.body.endpoint) : null;
         if (!sub) throw fail(404, msg('push.off'));
-        const status = await deliver(sub, { ...test(), tag: 'test' });
+        const status = await deliver(sub, { ...test(req), tag: 'test' });
         if (status === 404 || status === 410) throw fail(410, msg('push.gone'), 'push_gone');
         // 0: no answer at all, the server can't reach the browser's push service (firewall, no internet)
         if (status === 0) throw fail(502, msg('push.unreachable', { host: new URL(sub.endpoint).host }));
@@ -130,7 +140,7 @@ export function notifyRouter(opts: PushOptions = {}) {
     });
 
     push.post('/launcher/test', async (req, res) => {
-        const t = test();
+        const t = test(req);
         const statuses = await relayToLauncher(owner(req), { ...t, neutral: t.body, tag: 'test' });
         if (!statuses.length) throw fail(404, msg('push.notLinked'));
         if (!statuses.some((s) => s >= 200 && s < 300))

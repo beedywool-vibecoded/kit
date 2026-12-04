@@ -84,25 +84,34 @@ export const relayer = {
     },
 };
 
+/** One payload to one linked Launcher (its key); an unlinked one (410) is forgotten. For an app that
+ *  builds each recipient's payload itself (Lock: one recipient per key, beside its browsers). */
+export async function relayToKey(key: string, payload: PushPayload): Promise<number> {
+    const origin = launcherOrigin();
+    if (!origin) return 0;
+    const status = await relayer.post(`${origin}/api/relay`, key, payload);
+    if (status === 410) dropKey(key);
+    else if (!(status >= 200 && status < 300)) console.warn(`launcher relay answered ${status}`);
+    return status;
+}
+
 /** One notification to every Launcher this account linked; an unlinked one (410) is forgotten. */
 export async function relayToLauncher(owner: string, n: Notice): Promise<number[]> {
-    const origin = launcherOrigin();
-    if (!origin) return [];
+    if (!launcherOrigin()) return [];
     return Promise.all(
-        launcherLinks(owner).map(async (l) => {
-            const payload: PushPayload = l.details
-                ? {
-                      title: n.title.slice(0, 80) || app().appName,
-                      body: n.body.slice(0, 200) || n.neutral,
-                      tag: n.tag,
-                      url: n.url,
-                  }
-                : { title: app().appName, body: n.neutral, tag: n.tag, url: n.url };
-            const status = await relayer.post(`${origin}/api/relay`, l.key, payload);
-            if (status === 410) dropKey(l.key);
-            else if (!(status >= 200 && status < 300)) console.warn(`launcher relay answered ${status}`);
-            return status;
-        })
+        launcherLinks(owner).map((l) =>
+            relayToKey(
+                l.key,
+                l.details
+                    ? {
+                          title: n.title.slice(0, 80) || app().appName,
+                          body: n.body.slice(0, 200) || n.neutral,
+                          tag: n.tag,
+                          url: n.url,
+                      }
+                    : { title: app().appName, body: n.neutral, tag: n.tag, url: n.url }
+            )
+        )
     );
 }
 

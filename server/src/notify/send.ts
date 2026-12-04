@@ -30,7 +30,7 @@ export interface Notice {
 // Replaceable by the tests
 export const sender = {
     /** HTTP status of the push service (2xx accepted, 404/410 subscription gone). */
-    async send(sub: PushSub, payload: string, urgency: 'normal' | 'high'): Promise<number> {
+    async send(sub: PushSub, payload: string, urgency: 'normal' | 'high', topic?: string): Promise<number> {
         const v = vapid();
         try {
             const r = await webpush.sendNotification(
@@ -40,6 +40,7 @@ export const sender = {
                     vapidDetails: { subject: v.subject, publicKey: v.publicKey, privateKey: v.privateKey },
                     TTL: 24 * 3600,
                     urgency,
+                    ...(topic ? { topic } : {}),
                     timeout: 15_000,
                 }
             );
@@ -51,15 +52,18 @@ export const sender = {
     },
 };
 
-/** One delivery; a subscription the push service no longer knows is removed. */
+/** One delivery; a subscription the push service no longer knows is removed. `topic` (optional,
+ *  32 URL-safe characters at most): a newer message with the same topic replaces one the push
+ *  service still holds for an offline browser (Lock: one per box). */
 export async function deliver(
     sub: PushSub,
     payload: PushPayload,
-    urgency: 'normal' | 'high' = 'normal'
+    urgency: 'normal' | 'high' = 'normal',
+    topic?: string
 ): Promise<number> {
     let status: number;
     try {
-        status = await sender.send(sub, JSON.stringify(payload), urgency);
+        status = await sender.send(sub, JSON.stringify(payload), urgency, topic);
     } catch (e) {
         console.warn(`push: ${new URL(sub.endpoint).host} unreachable (${e instanceof Error ? e.message : String(e)})`);
         return 0;

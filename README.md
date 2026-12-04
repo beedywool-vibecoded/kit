@@ -121,7 +121,10 @@ listen();
 
 Environment variables have plain names (`SSO_ISSUER`, `ADMINS`, `STORAGE_SECRET_KEY`…); an app's
 old ones still work as a fallback (`envPrefix: 'LOCK_'`, `configureSecret({ oldEnvVars: [...] })`).
-Parcel and Lock keep their own push subscriptions with `usePushStore()`.
+Parcel and Lock keep their own push subscriptions with `usePushStore()`. An app that builds each
+recipient's payload itself sends with `deliver(sub, payload, urgency, topic)` and `relayToKey(key, payload)`;
+`notifyRouter({ ownerOf, testNotice })` takes a function of the request for a test that opens a page of its own
+(Lock's keyholder links). VAPID variables follow `envPrefix` too (`LOCK_VAPID_PUBLIC_KEY`).
 An app whose Google client already lists an older consent address keeps it:
 `storageRouter({ driveCallback: '/api/media/drive/callback' })`, served with the router's
 `driveCallback` handler behind sign-in (Stash). `/api/admin` comes after the app's `before`

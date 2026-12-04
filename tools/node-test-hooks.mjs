@@ -9,10 +9,15 @@ import { registerHooks, stripTypeScriptTypes } from 'node:module';
 import { fileURLToPath } from 'node:url';
 
 const KIT = new URL('../', import.meta.url).href;
+// Another copy of the kit, in a sibling package (a server test loading the web's own code, which
+// imports the kit from web/node_modules: Lock's emergency kit test)
+const OTHER = /\/node_modules\/@beedywool\/kit\/web\/(?:(?!\/node_modules\/).)*\.ts$/;
+const ours = (url) =>
+    (url.startsWith(KIT) && url.endsWith('.ts') && !url.includes('/node_modules/', KIT.length)) || OTHER.test(url);
 
 registerHooks({
     load(url, context, next) {
-        if (url.startsWith(KIT) && url.endsWith('.ts') && !url.includes('/node_modules/', KIT.length)) {
+        if (ours(url)) {
             const source = stripTypeScriptTypes(readFileSync(fileURLToPath(url), 'utf8'));
             return { format: 'module', source, shortCircuit: true };
         }
