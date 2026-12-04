@@ -1,0 +1,271 @@
+{
+    "kitRepo": "beedywool-vibecoded/kit",
+    "memoryMax": "3G",
+    "apps": [
+        {
+            "name": "app-template",
+            "path": "../app-template",
+            "repo": "beedywool-vibecoded/app-template",
+            "branch": "main",
+            "packages": [".", "web", "server"],
+            "checks": [
+                { "dir": ".", "run": "npm run format:check" },
+                { "dir": ".", "run": "npm run lint" },
+                { "dir": "web", "run": "npm run build" },
+                { "dir": "web", "run": "npm test" },
+                { "dir": "server", "run": "npm run check" },
+                { "dir": "server", "run": "npm test" }
+            ]
+        },
+        {
+            "name": "verse",
+            "path": "../verse",
+            "repo": "beedywool-vibecoded/verse",
+            "branch": "main",
+            "packages": [".", "web", "server"],
+            "checks": [
+                { "dir": ".", "run": "npm run format:check" },
+                { "dir": ".", "run": "npm run lint" },
+                { "dir": "web", "run": "npm run build" },
+                { "dir": "web", "run": "npm test" },
+                { "dir": "server", "run": "npm run check" },
+                { "dir": "server", "run": "npm test" }
+            ]
+        },
+        {
+            "name": "cadence",
+            "path": "../cadence",
+            "repo": "beedywool-vibecoded/cadence",
+            "branch": "main",
+            "packages": [".", "web", "server"],
+            "checks": [
+                { "dir": ".", "run": "npm run format:check" },
+                { "dir": ".", "run": "npm run lint" },
+                { "dir": "web", "run": "npm run build" },
+                { "dir": "web", "run": "npm test" },
+                { "dir": "server", "run": "npm run check" },
+                { "dir": "server", "run": "npm test" }
+            ]
+        },
+        {
+            "name": "frames",
+            "path": "../frames",
+            "repo": "beedywool-vibecoded/frames",
+            "branch": "main",
+            "packages": [".", "web", "server"],
+            "checks": [
+                { "dir": ".", "run": "npm run format:check" },
+                { "dir": ".", "run": "npm run lint" },
+                { "dir": "web", "run": "npm run build" },
+                { "dir": "web", "run": "npm test" },
+                { "dir": "server", "run": "npm run check" },
+                { "dir": "server", "run": "npm test" }
+            ]
+        },
+        {
+            "name": "press",
+            "path": "../press",
+            "repo": "beedywool-vibecoded/press",
+            "branch": "main",
+            "packages": [".", "web", "server"],
+            "checks": [
+                { "dir": ".", "run": "npm run format:check" },
+                { "dir": ".", "run": "npm run lint" },
+                { "dir": "web", "run": "npm run build" },
+                { "dir": "web", "run": "npm test" },
+                { "dir": "server", "run": "npm run check" },
+                { "dir": "server", "run": "npm test" }
+            ]
+        },
+        {
+            "name": "lights",
+            "path": "../lights",
+            "repo": "beedywool-vibecoded/lights",
+            "branch": "main",
+            "packages": [".", "web", "server"],
+            "checks": [
+                { "dir": ".", "run": "npm run format:check" },
+                { "dir": ".", "run": "npm run lint" },
+                { "dir": "web", "run": "npm run build" },
+                { "dir": "web", "run": "npm test" },
+                { "dir": "server", "run": "npm run check" },
+                { "dir": "server", "run": "npm test" }
+            ]
+        },
+        {
+            "name": "stash",
+            "path": "../stash",
+            "repo": "beedywool-vibecoded/stash",
+            "branch": "main",
+            "packages": [".", "web", "server"],
+            "checks": [
+                { "dir": ".", "run": "npm run format:check" },
+                { "dir": ".", "run": "npm run lint" },
+                { "dir": "web", "run": "npm run build" },
+                { "dir": "web", "run": "npm test" },
+                { "dir": "server", "run": "npm run check" },
+                { "dir": "server", "run": "npm test" }
+            ]
+        },
+        {
+            "name": "lock",
+            "path": "../lock",
+            "repo": "beedywool-vibecoded/lock",
+            "branch": "main",
+            "packages": [".", "web", "server"],
+            "checks": [
+                { "dir": ".", "run": "npm run format:check" },
+                { "dir": ".", "run": "npm run lint" },
+                { "dir": "web", "run": "npm run build" },
+                { "dir": "web", "run": "npm test" },
+                { "dir": "server", "run": "npm run check" },
+                { "dir": "server", "run": "npm test" }
+            ]
+        },
+        {
+            "name": "forge",
+            "path": "../forge",
+            "repo": "beedywool-vibecoded/forge",
+            "branch": "main",
+            "packages": [".", "web", "server"],
+            "checks": [
+                { "dir": ".", "run": "npm run format:check" },
+                { "dir": ".", "run": "npm run lint" },
+                { "dir": "web", "run": "npm run build" },
+                { "dir": "web", "run": "npm test" },
+                { "dir": "server", "run": "npm run check" },
+                { "dir": "server", "run": "npm test" }
+            ]
+        },
+        {
+            "name": "parcel",
+            "path": "../parcel",
+            "repo": "beedywool-vibecoded/parcel",
+            "branch": "main",
+            "packages": [".", "web", "server"],
+            "checks": [
+                { "dir": ".", "run": "npm run format:check" },
+                { "dir": ".", "run": "npm run lint" },
+                { "dir": "web", "run": "npm run build" },
+                { "dir": "web", "run": "npm test" },
+                { "dir": "server", "run": "npm run check" },
+                { "dir": "server", "run": "npm test" }
+            ]
+        },
+        {
+            "name": "launcher",
+            "path": "../launcher",
+            "repo": "beedywool-vibecoded/launcher",
+            "branch": "main",
+            "packages": [".", "web", "server"],
+            "checks": [
+                { "dir": ".", "run": "npm run format:check" },
+                { "dir": ".", "run": "npm run lint" },
+                { "dir": "web", "run": "npm run build" },
+                { "dir": "web", "run": "npm test" },
+                { "dir": "server", "run": "npm run check" },
+                { "dir": "server", "run": "npm test" }
+            ]
+        },
+        {
+            "name": "recur",
+            "path": "../recur",
+            "repo": "beedywool-vibecoded/recur",
+            "branch": "main",
+            "packages": [".", "web", "server"],
+            "checks": [
+                { "dir": ".", "run": "npm run format:check" },
+                { "dir": ".", "run": "npm run lint" },
+                { "dir": "web", "run": "npm run build" },
+                { "dir": "web", "run": "npm test" },
+                { "dir": "server", "run": "npm run check" },
+                { "dir": "server", "run": "npm test" }
+            ]
+        },
+        {
+            "name": "stabilite",
+            "path": "../stabilite",
+            "repo": "beedywool-vibecoded/stabilite",
+            "branch": "main",
+            "packages": [".", "web", "server"],
+            "checks": [
+                { "dir": ".", "run": "npm run format:check" },
+                { "dir": ".", "run": "npm run lint" },
+                { "dir": "web", "run": "npm run build" },
+                { "dir": "web", "run": "npm test" },
+                { "dir": "server", "run": "npm run check" },
+                { "dir": "server", "run": "npm test" }
+            ]
+        },
+        {
+            "name": "escale",
+            "path": "../Escale",
+            "repo": "beedywool-vibecoded/escale",
+            "branch": "main",
+            "packages": [".", "web", "server"],
+            "checks": [
+                { "dir": ".", "run": "npm run format:check" },
+                { "dir": ".", "run": "npm run lint" },
+                { "dir": "web", "run": "npm run build" },
+                { "dir": "server", "run": "npm run check" },
+                { "dir": "server", "run": "npm test" }
+            ]
+        },
+        {
+            "name": "pogo-utils",
+            "path": "../pogo-utils",
+            "repo": "beedywool-vibecoded/pogo-utils",
+            "branch": "main",
+            "packages": [".", "web"],
+            "checks": [
+                { "dir": ".", "run": "npm run format:check" },
+                { "dir": ".", "run": "npm run lint" },
+                { "dir": "web", "run": "npm run build" },
+                { "dir": "web", "run": "npm test" }
+            ]
+        },
+        {
+            "name": "vps-admin-client",
+            "path": "../vps-admin-client",
+            "repo": "beedywool-vibecoded/vps-admin-client",
+            "branch": "main",
+            "packages": [".", "web"],
+            "checks": [
+                { "dir": ".", "run": "npm run format:check" },
+                { "dir": ".", "run": "npm run lint" },
+                { "dir": "web", "run": "npm run build" },
+                { "dir": "web", "run": "npm run build:panel" },
+                { "dir": "web", "run": "npm test" }
+            ],
+            "panel": {
+                "name": "VPS-Admin",
+                "path": "../VPS-Admin",
+                "repo": "beedywool/vps-admin",
+                "branch": "main",
+                "pin": "web/panel.pin",
+                "build": "tools/build-panel.sh --pin {tag}",
+                "checks": [
+                    { "dir": ".", "run": "test -z \"$(gofmt -l .)\"" },
+                    { "dir": ".", "run": "go vet ./..." },
+                    { "dir": ".", "run": "go test ./..." },
+                    { "dir": ".", "run": "go build -o /dev/null ./cmd/vps-admin" }
+                ]
+            }
+        },
+        {
+            "name": "roundbar",
+            "path": "../roundbar",
+            "repo": "beedywool-vibecoded/roundbar",
+            "branch": "master",
+            "packages": [".", "web"],
+            "checks": [
+                { "dir": ".", "run": "npm run format:check" },
+                { "dir": ".", "run": "npm run lint" },
+                { "dir": "web", "run": "npm run build" },
+                { "dir": "web", "run": "npm test" },
+                { "dir": ".", "run": "go vet ./..." },
+                { "dir": ".", "run": "go test ./..." }
+            ]
+        }
+    ]
+}

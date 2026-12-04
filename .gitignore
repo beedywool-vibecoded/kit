@@ -5,3 +5,5 @@ dist/
 screenshots/
 dist/
 *.tgz
+# tools/rollout.mjs: one log per run
+rollout-logs/

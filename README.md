@@ -140,6 +140,27 @@ headers); `auth.sessionExtras(req, user)` adds the app's fields to `/api/session
 (`config({ ignores: [...] })` for what the app vendors). `.prettierrc.json`: `"@beedywool/kit/prettier"`.
 `.prettierignore` stays a file of the app's own (Prettier can't share it).
 
+## Releases
+
+Bump `version` in `package.json`, commit, tag `v<version>` and push the tag: the release workflow
+attaches the tarball apps depend on. Then, on this machine, one command updates every app in
+`tools/apps.json`, one at a time:
+
+```sh
+node tools/rollout.mjs --dry-run --panel   # shows what it would do
+node tools/rollout.mjs --panel             # latest release; or give a version: node tools/rollout.mjs 0.2.1
+node tools/rollout.mjs --only verse,press  # some apps; --skip a,b leaves some out; --no-push commits only
+```
+
+For each app: refuse a dirty tree or a branch other than its own, pull, point every listed
+`package.json` at the release, `npm install`, run its checks (root format and lint, web build and
+tests, server check and tests with a temporary `DATA_DIR`; each under
+`systemd-run --user --scope -p MemoryMax=3G`), then commit "Kit <version>" and push. An app whose
+checks fail is reset to where it was. If an app's `server/data` changes, the rollout stops.
+`--panel` also tags a new vps-admin-client version and pins it in VPS-Admin (`tools/build-panel.sh
+--pin`, Go checks, `web/panel.pin` committed and pushed; VPS-Admin is never tagged). It ends with a
+table (app, old, new, result, reason), also written to `rollout-logs/`.
+
 ## Commands
 
 ```sh

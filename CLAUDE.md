@@ -76,3 +76,20 @@ The version in `package.json` is the release: bump it, commit, tag `v<version>` 
 `.github/workflows/release.yml` runs the checks, `npm pack` and attaches the tarball to the release;
 apps depend on that tarball's URL. A change that needs an app to pass something new says so in the
 commit message.
+
+Then bring every app onto it, one at a time, from this machine:
+
+```sh
+node tools/rollout.mjs --dry-run --panel   # what it would do
+node tools/rollout.mjs --panel             # the latest release (or: node tools/rollout.mjs 0.2.1)
+```
+
+`tools/apps.json` lists the apps (path, repo, branch, the folders whose `package.json` carries the
+kit, the checks). Per app it refuses a dirty tree or another branch, pulls, rewrites the kit URL,
+runs `npm install` and the checks (each under the 3 GB cap, server tests with a temporary
+`DATA_DIR`), commits "Kit <version>" and pushes; a failing app is reset and the reason recorded. A
+changed `server/data` stops the whole rollout (a copy is in `~/.cache/kit-rollout/data-backup/`).
+`--panel` then tags a new vps-admin-client version and pins it in VPS-Admin (`web/panel.pin`):
+never tag or release VPS-Admin itself, that updates the owner's servers. `--only a,b`, `--skip a,b`,
+`--no-push`. The summary goes to `rollout-logs/` (ignored). A new app goes into `tools/apps.json`.
+A failure that comes from the kit is fixed here: patch release, then run it again.
