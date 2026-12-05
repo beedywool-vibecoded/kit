@@ -106,6 +106,8 @@ Steps:
   cards, then its notifications and app lock, About last (kit 0.3.7); no Account, no Admin; the
   app's own tabs follow General, each with a `short` label. An app with its own sign-in (VPS Admin's
   panel) may give its last tab the id `account` (`/settings/account`) for it.
+  An app whose colors come from elsewhere (Roundbar: the device's theme) sets `settings: { seed: false }`
+  and puts its own row in `#appearance` (kit 0.3.8).
 - Words: the kit's are English (`settings*`, `theme*`, `install*`, `about*`, `account*`, `signOut*`);
   an app in another language (PoGo Utils, Forge) passes them in `text` at install.
 - `SettingsView.vue` shrinks to `<SettingsPage>` with the app's tabs and slots; the app's cards keep

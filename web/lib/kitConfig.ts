@@ -40,6 +40,9 @@ export interface KitSettings {
     pushDetailsHint?: string;
     /** The side by side setting in Appearance (an app with MediaViewer or MediaEditor) */
     media?: boolean;
+    /** The seed color in Appearance. Default true; false when the app's colors come from elsewhere
+     *  (Roundbar: the device's theme), its own row then goes in the page's `appearance` slot */
+    seed?: boolean;
     /** The App card (installing as a PWA, how updates come). Default true; false for a native shell */
     appCard?: boolean;
     /** The app lock card; set by the install's `lock` */

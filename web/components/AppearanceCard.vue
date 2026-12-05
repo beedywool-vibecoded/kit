@@ -1,12 +1,13 @@
 <script setup lang="ts">
 // Settings → General → Appearance: Light, Dark or System, the seed color, and (an app with media)
-// side by side. Read-only while the Launcher shares its theme (lib/theme.ts `external`).
+// side by side. Read-only while the Launcher shares its theme (lib/theme.ts `external`). `seedRow: false`
+// leaves the seed color out, for an app whose colors come from elsewhere (Roundbar: the device's).
 import Icon from './Icon.vue';
 import SideBySideSetting from './SideBySideSetting.vue';
 import { SEEDS, external, mode, seed, type ThemeMode } from '../lib/theme';
 import { kt, type KitTextKey } from '../lib/kitText';
 
-defineProps<{ media?: boolean }>();
+withDefaults(defineProps<{ media?: boolean; seedRow?: boolean }>(), { media: false, seedRow: true });
 
 const MODES: { id: ThemeMode; label: KitTextKey; icon: 'sun' | 'moon' | 'devices' }[] = [
     { id: 'light', label: 'themeLight', icon: 'sun' },
@@ -49,7 +50,7 @@ const isSeed = (hex: string) => seed.value.toLowerCase() === hex.toLowerCase();
                 </button>
             </div>
         </div>
-        <div class="setting col">
+        <div v-if="seedRow" class="setting col">
             <div>
                 <div>{{ kt('seedColor') }}</div>
                 <div class="muted small">{{ kt('seedColorHint') }}</div>

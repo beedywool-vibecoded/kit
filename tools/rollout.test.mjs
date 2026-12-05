@@ -80,9 +80,9 @@ test('parseApps refuses missing fields, repeated names and empty packages', () =
     assert.throws(() => parseApps('{}', '/k'), /"apps" must be a list/);
 });
 
-test('the real apps.json parses: 17 apps, roundbar on master, the panel on vps-admin-client', () => {
+test('the real apps.json parses: 18 apps, roundbar on master, the panel on vps-admin-client', () => {
     const cfg = parseApps(readFileSync(join(root, 'tools', 'apps.json'), 'utf8'), root);
-    assert.equal(cfg.apps.length, 17);
+    assert.equal(cfg.apps.length, 18);
     assert.equal(cfg.apps.find((a) => a.name === 'roundbar').branch, 'master');
     assert.equal(
         cfg.apps
