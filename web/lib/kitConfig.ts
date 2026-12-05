@@ -45,6 +45,8 @@ export interface KitSettings {
     seed?: boolean;
     /** The App card (installing as a PWA, how updates come). Default true; false for a native shell */
     appCard?: boolean;
+    /** Personal API tokens in Account (the server passes `tokens` to createServer); off by default */
+    tokens?: boolean;
     /** The app lock card; set by the install's `lock` */
     lock?: boolean;
 }

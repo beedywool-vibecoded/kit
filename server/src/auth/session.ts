@@ -114,6 +114,19 @@ export function currentUser(req: IncomingMessage): User | null {
     return hooks.guest?.(u) ? decorate({ ...u, guest: true }) : null;
 }
 
+/** The account behind an API token (auth/tokens.ts): still allowed in, as the app shows it. */
+export function tokenUser(sub: string): User | null {
+    const decorate = (u: User) => (hooks.decorateUser ? hooks.decorateUser(u) : u);
+    if (noAuth()) {
+        if (sub === LOCAL.sub) return decorate(LOCAL);
+        if (!devUsers() || !sub.startsWith('dev-')) return null;
+        const u = userBySub(sub);
+        return u ? decorate({ ...u, admin: false }) : null;
+    }
+    const u = userBySub(sub);
+    return u && isAllowed({ ...u, emailVerified: true }) ? decorate(u) : null;
+}
+
 /**
  * Which sign-in this request belongs to, as a mark that changes with every new sign-in and says
  * nothing of the token (what is kept "until I next sign in" ends when it changes). AUTH=none: one mark.

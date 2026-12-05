@@ -19,6 +19,7 @@ through an extension point instead:
 | Theme storage key, default seed     | `theme` at install (`lib/theme.ts`, `ThemeConfig`)                                                                         |
 | Notifications to the Launcher       | Opt-in: `theme.launcher: { notifications, relay }` and `launcherLink`; leave out when the app has none                     |
 | App lock, push, storage connections | Optional features, off by default: `lock: true`, `PushControl`, `StorageCard`; nothing runs unless used                    |
+| Personal API tokens                 | Opt-in: server `createServer({ tokens: { scopes } })` + `scoped('x:read')` routes; web `settings: { tokens: true }`        |
 | API base, headers, error reading    | `api` at install (`configureApi`)                                                                                          |
 | Settings page: tabs and cards       | `SettingsPage` props (`tabs`, `auth`, `push`…) and slots (`general`, `account`, `admin`, `tab-<id>`, `appearance`, `push`) |
 | Sections, badges, top bar content   | `AppShell` props (`nav`, `brand`, `topbar`…) and slots (`topbar`, `topbar-end`, `overlay`, `backdrop`)                     |

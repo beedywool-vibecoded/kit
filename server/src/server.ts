@@ -22,8 +22,10 @@ import {
     sessionInfo,
     ssoCallback,
     ssoLogin,
+    tokenUser,
     type AuthOptions,
 } from './auth/session.ts';
+import { configureTokens, setTokenSession, tokenPreflight, tokensRouter, type TokenOptions } from './auth/tokens.ts';
 
 export interface ServerOptions {
     /** Browser features the app uses, shared with the Launcher's frame (http/headers.ts). */
@@ -39,6 +41,9 @@ export interface ServerOptions {
     /** BlackLight sign-in; `false`: no accounts at all (no /auth routes, no /api/session). */
     auth?: AuthOptions | false;
     admin?: AdminOptions;
+    /** Personal API tokens (Settings > Account): the scopes the app's `scoped()` routes accept. Off
+     *  when left out. Needs sign-in (not `auth: false`). */
+    tokens?: TokenOptions;
     /** /api/push: notifyRouter() from the kit's notify module, or the app's own. */
     push?: Router;
     /** /api/storage: storageRouter() from the kit's storage module (the app may add its own after). */
@@ -73,6 +78,7 @@ export function createServer(opts: ServerOptions) {
     app.use(own ? (req, res, next) => (own(req.path) ? next() : json(req, res, next)) : json);
     app.use(securityHeaders({ permissions: opts.permissions, csp: opts.csp }));
     for (const mw of opts.early ?? []) app.use(mw);
+    if (opts.tokens && opts.auth !== false) app.use(tokenPreflight);
 
     app.get('/healthz', (_req, res) => {
         res.json({ status: 'ok', ...(opts.health?.() ?? {}) });
@@ -90,6 +96,11 @@ export function createServer(opts: ServerOptions) {
     for (const mw of opts.before ?? []) app.use('/api', mw);
     // After the app's own checks: an app closing its API for a while (Stash's schedule) closes this too
     if (opts.auth !== false) app.use('/api/admin', requireAuth, adminRouter(opts.admin));
+    if (opts.tokens && opts.auth !== false) {
+        configureTokens(opts.tokens, tokenUser);
+        setTokenSession(requireAuth);
+        app.use('/api/tokens', requireAuth, tokensRouter());
+    }
     if (opts.push) app.use('/api/push', requireAuth, opts.push);
     if (opts.storage) app.use('/api/storage', requireAuth, ...[opts.storage].flat());
     opts.routes(app, requireAuth);

@@ -17,6 +17,12 @@ export interface Messages {
     'auth.email': string;
     'auth.devName': string;
     'auth.defaultName': string;
+    'token.invalid': string;
+    'token.scope': string;
+    'token.notHere': string;
+    'token.name': string;
+    'token.scopes': string;
+    'token.tooMany': string;
     'http.notFound': string;
     'http.internal': string;
     'http.unreadable': string;
@@ -65,6 +71,12 @@ const EN: Messages = {
     'auth.email': 'Enter the e-mail address of a BlackLight account.',
     'auth.devName': 'A name of lowercase letters, like ben.',
     'auth.defaultName': 'Account',
+    'token.invalid': 'This token doesn’t work anymore. Make a new one in Settings.',
+    'token.scope': 'This token isn’t allowed to do that.',
+    'token.notHere': 'Tokens can’t be used here.',
+    'token.name': 'Give the token a name.',
+    'token.scopes': 'Choose what the token may do.',
+    'token.tooMany': 'Too many tokens: revoke one first.',
     'http.notFound': 'Not found.',
     'http.internal': 'Something went wrong.',
     'http.unreadable': 'This request can’t be read.',

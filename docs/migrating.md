@@ -130,3 +130,14 @@ Steps:
 The final report gives line counts before and after for `web/src` and `server/src`, each check
 with its exact outcome, the visible differences left and why, kit releases made and why,
 questions for the owner, and anything not done.
+
+## API tokens (kit 0.5.0, opt-in)
+
+Only for an app another app (Beacon) talks to. Server: `createServer({ tokens: { scopes: [{ id:
+'scenes:read', label: 'Read your scenes', hint }] } })`, then each route open to tokens declares its
+scope and is mounted **before** the app's `requireAuth` routes for that path:
+`app.get('/api/scenes', scoped('scenes:read'), listScenes)`. Without a token the route checks the
+session as usual; `requireAuth` never accepts a token, so every other route stays closed to it.
+Tokens are kept hashed, per account, rate-limited (60 a minute by default), revocable; answers to a
+token carry `Access-Control-Allow-Origin: *` (no cookies). Web: `settings: { tokens: true }` at install
+adds the API tokens card to Account.

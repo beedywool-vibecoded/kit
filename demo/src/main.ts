@@ -6,6 +6,7 @@ import './styles.css';
 import App from './App.vue';
 import { ICONS } from './icons';
 import { pageKey } from '@beedywool/kit/lib/settingsTabs';
+import './demoTokens';
 
 const router = createRouter({
     history: createWebHistory(),
@@ -37,6 +38,6 @@ createApp(App)
         icons: ICONS,
         router,
         lock: true,
-        settings: { push: '/push' },
+        settings: { push: '/push', tokens: true },
     })
     .mount('#app');

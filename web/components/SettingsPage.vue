@@ -3,7 +3,8 @@
 //   General   Appearance, App (install, updates), the app's `general` cards (then, without Account,
 //             notifications and the app lock), About (always last)
 //   <app>     the app's own tabs (`tabs`: Sources, Storage, Wellbeing…), a component or a slot each
-//   Account   an app with sign-in: who you are and signing out, notifications, app lock, `account`
+//   Account   an app with sign-in: who you are and signing out, notifications, app lock, API tokens
+//             (`settings.tokens`), `account`
 //   Admin     admins only (the server checks again): Access, then the app's `admin` cards
 // The tab is in the address (/settings/<tab>, General at /settings), so a link opens it and the
 // Launcher's /settings still lands here; the app's route is `/settings/:tab?` with `meta.tabs`
@@ -30,6 +31,7 @@ import AccountCard from './AccountCard.vue';
 import AccessCard, { type AccessTexts } from './AccessCard.vue';
 import PushControl from './PushControl.vue';
 import AppLockSettings from './AppLockSettings.vue';
+import ApiTokensCard from './ApiTokensCard.vue';
 import { session } from '../lib/api';
 import { kitApp, kitSettings } from '../lib/kitConfig';
 import { kt } from '../lib/kitText';
@@ -71,6 +73,8 @@ const props = withDefaults(
         badges?: Partial<Record<'general' | 'account' | 'admin', number>>;
         /** Only these tabs (ids, kit's or app's); the rest are hidden while it's set */
         only?: string[];
+        /** Personal API tokens in Account. Default: the install's `settings.tokens` */
+        tokens?: boolean;
         /** About's version, when the build's isn't the app's (Roundbar: its Go service's) */
         version?: string;
     }>(),
@@ -88,6 +92,7 @@ const props = withDefaults(
         badges: undefined,
         only: undefined,
         version: undefined,
+        tokens: undefined,
     }
 );
 const slots = useSlots();
@@ -101,6 +106,7 @@ const pushAbout = computed(() => props.pushAbout ?? cfg.pushAbout);
 const pushDetailsHint = computed(() => props.pushDetailsHint ?? cfg.pushDetailsHint);
 const media = computed(() => props.media ?? cfg.media ?? false);
 const lock = computed(() => props.lock ?? cfg.lock ?? false);
+const tokens = computed(() => props.tokens ?? cfg.tokens ?? false);
 
 const visible = computed(() =>
     visibleSettingsTabs({
@@ -187,7 +193,7 @@ watch(
 );
 
 // Push and the app lock live in Account; an app without sign-in shows them under General
-const accountSecond = computed(() => lock.value || Boolean(slots.account));
+const accountSecond = computed(() => lock.value || tokens.value || Boolean(slots.account));
 </script>
 
 <template>
@@ -255,6 +261,7 @@ const accountSecond = computed(() => lock.value || Boolean(slots.account));
                         </div>
                         <AppLockSettings />
                     </section>
+                    <ApiTokensCard v-if="tokens" />
                     <slot name="account" />
                 </div>
             </div>

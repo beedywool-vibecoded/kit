@@ -136,6 +136,26 @@ const texts = {
     signOutBody: fn((app) => `You'll need to sign in again to use ${app} on this device.`),
     appLock: 'App lock' as Text,
 
+    // ApiTokensCard: personal API tokens (Settings > Account, an app with `settings.tokens`)
+    tokensTitle: 'API tokens' as Text,
+    tokensAbout: 'Let another app do a few things for you.' as Text,
+    tokensNone: 'No tokens yet.' as Text,
+    tokensNew: 'New token' as Text,
+    tokensName: 'Name' as Text,
+    tokensNameHint: 'Beacon' as Text,
+    tokensMay: 'It may' as Text,
+    tokensCreate: 'Create' as Text,
+    tokensShownOnce: 'Copy it now: it won’t be shown again.' as Text,
+    tokensCopy: 'Copy' as Text,
+    tokensCopied: 'Copied.' as Text,
+    tokensDone: 'Done' as Text,
+    tokensRevoke: 'Revoke' as Text,
+    tokensRevokeWhat: fn((name) => `“${name}”`),
+    tokensRevokeBody: 'Apps using it stop working.' as Text,
+    tokensRevoked: 'Revoked.' as Text,
+    tokensLastUsed: fn((when) => `Last used ${when}`),
+    tokensNeverUsed: 'Never used' as Text,
+
     // lib/launcherLink.ts (arg: the app's name)
     launcherSignInFirst: fn((app) => `Sign in to ${app}, then open it again.`),
     launcherLinked: 'Notifications now come through the Launcher.' as Text,
