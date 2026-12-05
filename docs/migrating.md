@@ -70,24 +70,25 @@ variables, `kitText`, `createServer` options and hooks; the table is in CLAUDE.m
 Every app's settings become the kit's `SettingsPage` (worked examples: app-template, verse 73c8d85,
 cadence dcdef82, frames b41d349, stash d813dc4). The owner's
 order, the same in every app: **General** (kit) · **the app's own tabs** · **Account** (kit, an app
-with sign-in) · **Admin** (kit, admins only). Map each old card:
+with sign-in) · **Admin** (kit, admins only: Access, then every admin-only card the app already had, its
+own server-side features like a VPN, a link or a session status included; never drop one). Map each old card:
 
-| Old card                                               | Goes to                                                                                  |
-| ------------------------------------------------------ | ---------------------------------------------------------------------------------------- |
-| Appearance (theme, seed), `SideBySideSetting`          | Kit's General: delete it; `settings: { media: true }` at install for side by side        |
-| App (install, updates, check for updates)              | Kit's General (App, and About for the check): delete it                                  |
-| The app's general options (language, units, sections…) | `#general` slot: its cards, between App and About                                        |
-| Drive / Telegram / Nextcloud (`StorageCard`), sources  | The app's own tab (`tabs`: `storage`, `sources`…), never Admin                           |
-| Wellbeing, downloads, privacy, anything with its topic | The app's own tab, one per topic (a component, or the `#tab-<id>` slot)                  |
-| Account (who you are, sign out), BlackLight link       | Kit's Account: delete it                                                                 |
-| Notifications (`PushControl`)                          | Kit's Account: `settings: { push: '/push', pushAbout }` at install; delete the card      |
-| App lock (`AppLockSettings`)                           | Kit's Account (from `lock: true` at install): delete the card                            |
-| The app's per-account options                          | `#account` slot                                                                          |
-| A row of the app's in Appearance (HDR)                 | `#appearance` slot: rows at the end of the kit's Appearance card (kit 0.3.4)             |
-| Which notifications (kinds) beside PushControl         | `#push` slot: rows under the kit's notification switches (kit 0.3.4)                     |
-| Access (`AccessCard`)                                  | Kit's Admin: delete it (`access-texts` for an app with its own words: Forge, PoGo Utils) |
-| The app's admin-only options                           | `#admin` slot; their routes stay behind `requireAdmin` on the server                     |
-| Server info, connections in Admin                      | Not in Admin: connections go to the Storage tab; drop server info or ask the owner       |
+| Old card                                                | Goes to                                                                                                                          |
+| ------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------- |
+| Appearance (theme, seed), `SideBySideSetting`           | Kit's General: delete it; `settings: { media: true }` at install for side by side                                                |
+| App (install, updates, check for updates)               | Kit's General (App, and About for the check): delete it                                                                          |
+| The app's general options (language, units, sections…)  | `#general` slot: its cards, between App and About                                                                                |
+| Drive / Telegram / Nextcloud (`StorageCard`), sources   | The app's own tab (`tabs`: `storage`, `sources`…), never Admin                                                                   |
+| Wellbeing, downloads, privacy, anything with its topic  | The app's own tab, one per topic (a component, or the `#tab-<id>` slot)                                                          |
+| Account (who you are, sign out), BlackLight link        | Kit's Account: delete it                                                                                                         |
+| Notifications (`PushControl`)                           | Kit's Account: `settings: { push: '/push', pushAbout }` at install; delete the card                                              |
+| App lock (`AppLockSettings`)                            | Kit's Account (from `lock: true` at install): delete the card                                                                    |
+| The app's per-account options                           | `#account` slot                                                                                                                  |
+| A row of the app's in Appearance (HDR)                  | `#appearance` slot: rows at the end of the kit's Appearance card (kit 0.3.4)                                                     |
+| Which notifications (kinds) beside PushControl          | `#push` slot: rows under the kit's notification switches (kit 0.3.4)                                                             |
+| Access (`AccessCard`)                                   | Kit's Admin: delete it (`access-texts` for an app with its own words: Forge, PoGo Utils)                                         |
+| The app's admin-only cards (incl. server-side features) | `#admin` slot, kept as they were (Stash: Server, VPN on this server, Lock link, Reddit badge); routes stay behind `requireAdmin` |
+| A generic kit-style "server info" card, connections     | Not in Admin: connections (Drive, Telegram, Nextcloud) go to the Storage tab; only a generic server-info card is dropped         |
 
 Steps:
 
