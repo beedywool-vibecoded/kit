@@ -279,6 +279,19 @@
                 { "dir": "web", "run": "npm run build" },
                 { "dir": "web", "run": "npm test" }
             ]
+        },
+        {
+            "name": "shield",
+            "path": "../shield",
+            "repo": "beedywool-vibecoded/shield",
+            "branch": "main",
+            "packages": [".", "web"],
+            "checks": [
+                { "dir": ".", "run": "npm run format:check" },
+                { "dir": ".", "run": "npm run lint" },
+                { "dir": "web", "run": "npm run build" },
+                { "dir": "web", "run": "npm test" }
+            ]
         }
     ]
 }
