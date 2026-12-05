@@ -108,6 +108,8 @@ Steps:
   panel) may give its last tab the id `account` (`/settings/account`) for it.
   An app whose colors come from elsewhere (Roundbar: the device's theme) sets `settings: { seed: false }`
   and puts its own row in `#appearance` (kit 0.3.8).
+- Credits (where the app's data comes from) go in the `#about` slot: rows at the end of About. An
+  app whose real version isn't its web build's passes `version` (Roundbar: its Go service's) (kit 0.3.10).
 - Words: the kit's are English (`settings*`, `theme*`, `install*`, `about*`, `account*`, `signOut*`);
   an app in another language (PoGo Utils, Forge) passes them in `text` at install.
 - `SettingsView.vue` shrinks to `<SettingsPage>` with the app's tabs and slots; the app's cards keep

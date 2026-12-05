@@ -4,7 +4,8 @@
 // Check, which asks the service worker for a new version (lib/pwa.ts). An app given an updater at
 // install (`updates`, lib/appUpdate.ts: a native shell's releases) checks with it instead, once when
 // the card opens and on Check, and offers Install for a newer version or Open releases when the
-// source can't be read from the app.
+// source can't be read from the app. `version` (off by default) shows another version than the
+// build's: Roundbar's, read from its Go service. The default slot adds rows at the end (credits).
 import { computed, onMounted, ref } from 'vue';
 import AppMark from './AppMark.vue';
 import Icon from './Icon.vue';
@@ -14,6 +15,7 @@ import { appVersion, kitVersion } from '../lib/version';
 import { applyUpdate, checkForUpdate, updateAvailable, updateChecking } from '../lib/pwa';
 import { appUpdate, appUpdater, checkAppUpdate, installAppUpdate, openAppUpdatePage } from '../lib/appUpdate';
 
+const props = defineProps<{ version?: string }>();
 const app = kitApp();
 const native = appUpdater() !== null;
 const failed = ref(false);
@@ -63,7 +65,7 @@ onMounted(() => {
             <AppMark :size="40" />
             <div class="grow">
                 <div>{{ app.name }}</div>
-                <div class="muted small">{{ kt('aboutVersion', appVersion()) }}</div>
+                <div class="muted small">{{ kt('aboutVersion', props.version || appVersion()) }}</div>
             </div>
         </div>
         <div class="setting">

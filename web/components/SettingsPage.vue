@@ -14,8 +14,8 @@
 // from elsewhere). `settings.appCard: false` leaves out the App card (a native shell isn't installed from
 // the browser). Every word is kitText's.
 // Slots: `general`, `account`, `admin`, `tab-<id>` (cards); `appearance` (rows at the end of the
-// Appearance card: HDR in Frames) and `push` (rows under the notification switches: which kinds),
-// both empty unless the app fills them.
+// Appearance card: HDR in Frames), `push` (rows under the notification switches: which kinds) and
+// `about` (rows at the end of About: PoGo Utils' data credits), all empty unless the app fills them.
 // Off by default: `remember` (the page's own address reopens the tab last shown on this device),
 // `badges` (a count on General, Account or Admin), `only` (just these tabs, Stash while it's closed).
 import { computed, ref, useSlots, watch } from 'vue';
@@ -71,6 +71,8 @@ const props = withDefaults(
         badges?: Partial<Record<'general' | 'account' | 'admin', number>>;
         /** Only these tabs (ids, kit's or app's); the rest are hidden while it's set */
         only?: string[];
+        /** About's version, when the build's isn't the app's (Roundbar: its Go service's) */
+        version?: string;
     }>(),
     {
         tabs: () => [],
@@ -85,6 +87,7 @@ const props = withDefaults(
         remember: false,
         badges: undefined,
         only: undefined,
+        version: undefined,
     }
 );
 const slots = useSlots();
@@ -228,7 +231,7 @@ const accountSecond = computed(() => lock.value || Boolean(slots.account));
                         </section>
                     </template>
                     <slot v-if="hasAccount" name="general" />
-                    <AboutCard />
+                    <AboutCard :version="version"><slot name="about" /></AboutCard>
                 </div>
             </div>
 

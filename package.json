@@ -1,6 +1,6 @@
 {
     "name": "@beedywool/kit",
-    "version": "0.3.9",
+    "version": "0.3.10",
     "description": "The shared look, pieces and server of the beedywool apps: Vue 3 components, lib modules, styles, fonts, service worker, Express server parts and tools.",
     "type": "module",
     "repository": {
