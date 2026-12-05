@@ -36,6 +36,8 @@ export interface KitSettings {
     push?: string;
     /** What the app's notifications are for, under their switch (PushControl's `about`) */
     pushAbout?: string;
+    /** What "Show details" adds when on (PushControl's `detailsHint`); leave out for the kit's words */
+    pushDetailsHint?: string;
     /** The side by side setting in Appearance (an app with MediaViewer or MediaEditor) */
     media?: boolean;
     /** The app lock card; set by the install's `lock` */

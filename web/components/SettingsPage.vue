@@ -53,6 +53,8 @@ const props = withDefaults(
         push?: string | false;
         /** What the notifications are for (PushControl's `about`) */
         pushAbout?: string;
+        /** What "Show details" adds when on (PushControl's `detailsHint`). Default: the install's */
+        pushDetailsHint?: string;
         /** Side by side in Appearance. Default: the install's `settings.media` */
         media?: boolean;
         /** The app lock card. Default: the install's `lock` */
@@ -73,6 +75,7 @@ const props = withDefaults(
         auth: undefined,
         push: undefined,
         pushAbout: undefined,
+        pushDetailsHint: undefined,
         media: undefined,
         lock: undefined,
         accessTexts: undefined,
@@ -89,6 +92,7 @@ const cfg = kitSettings();
 const auth = computed(() => props.auth ?? cfg.auth ?? true);
 const push = computed(() => (props.push === undefined ? cfg.push : props.push || undefined));
 const pushAbout = computed(() => props.pushAbout ?? cfg.pushAbout);
+const pushDetailsHint = computed(() => props.pushDetailsHint ?? cfg.pushDetailsHint);
 const media = computed(() => props.media ?? cfg.media ?? false);
 const lock = computed(() => props.lock ?? cfg.lock ?? false);
 
@@ -204,7 +208,7 @@ const accountSecond = computed(() => lock.value || Boolean(slots.account));
                                 <Icon name="bell" />
                                 <h2>{{ kt('pushTitle') }}</h2>
                             </div>
-                            <PushControl :base="push" :about="pushAbout" />
+                            <PushControl :base="push" :about="pushAbout" :details-hint="pushDetailsHint" />
                             <slot name="push" />
                         </section>
                         <section v-if="lock" class="card">
@@ -228,7 +232,7 @@ const accountSecond = computed(() => lock.value || Boolean(slots.account));
                             <Icon name="bell" />
                             <h2>{{ kt('pushTitle') }}</h2>
                         </div>
-                        <PushControl :base="push" :about="pushAbout" />
+                        <PushControl :base="push" :about="pushAbout" :details-hint="pushDetailsHint" />
                         <slot name="push" />
                     </section>
                 </div>

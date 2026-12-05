@@ -81,7 +81,7 @@ own server-side features like a VPN, a link or a session status included; never 
 | Drive / Telegram / Nextcloud (`StorageCard`), sources   | The app's own tab (`tabs`: `storage`, `sources`…), never Admin                                                                   |
 | Wellbeing, downloads, privacy, anything with its topic  | The app's own tab, one per topic (a component, or the `#tab-<id>` slot)                                                          |
 | Account (who you are, sign out), BlackLight link        | Kit's Account: delete it                                                                                                         |
-| Notifications (`PushControl`)                           | Kit's Account: `settings: { push: '/push', pushAbout }` at install; delete the card                                              |
+| Notifications (`PushControl`)                           | Kit's Account: `settings: { push: '/push', pushAbout, pushDetailsHint }` at install (kit 0.3.5); delete the card                 |
 | App lock (`AppLockSettings`)                            | Kit's Account (from `lock: true` at install): delete the card                                                                    |
 | The app's per-account options                           | `#account` slot                                                                                                                  |
 | A row of the app's in Appearance (HDR)                  | `#appearance` slot: rows at the end of the kit's Appearance card (kit 0.3.4)                                                     |
