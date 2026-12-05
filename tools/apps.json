@@ -9,30 +9,12 @@
             "branch": "main",
             "packages": [".", "web", "server"],
             "checks": [
-                {
-                    "dir": ".",
-                    "run": "npm run format:check"
-                },
-                {
-                    "dir": ".",
-                    "run": "npm run lint"
-                },
-                {
-                    "dir": "web",
-                    "run": "npm run build"
-                },
-                {
-                    "dir": "web",
-                    "run": "npm test"
-                },
-                {
-                    "dir": "server",
-                    "run": "npm run check"
-                },
-                {
-                    "dir": "server",
-                    "run": "npm test"
-                }
+                { "dir": ".", "run": "npm run format:check" },
+                { "dir": ".", "run": "npm run lint" },
+                { "dir": "web", "run": "npm run build" },
+                { "dir": "web", "run": "npm test" },
+                { "dir": "server", "run": "npm run check" },
+                { "dir": "server", "run": "npm test" }
             ]
         },
         {
@@ -42,30 +24,12 @@
             "branch": "main",
             "packages": [".", "web", "server"],
             "checks": [
-                {
-                    "dir": ".",
-                    "run": "npm run format:check"
-                },
-                {
-                    "dir": ".",
-                    "run": "npm run lint"
-                },
-                {
-                    "dir": "web",
-                    "run": "npm run build"
-                },
-                {
-                    "dir": "web",
-                    "run": "npm test"
-                },
-                {
-                    "dir": "server",
-                    "run": "npm run check"
-                },
-                {
-                    "dir": "server",
-                    "run": "npm test"
-                }
+                { "dir": ".", "run": "npm run format:check" },
+                { "dir": ".", "run": "npm run lint" },
+                { "dir": "web", "run": "npm run build" },
+                { "dir": "web", "run": "npm test" },
+                { "dir": "server", "run": "npm run check" },
+                { "dir": "server", "run": "npm test" }
             ]
         },
         {
@@ -75,30 +39,12 @@
             "branch": "main",
             "packages": [".", "web", "server"],
             "checks": [
-                {
-                    "dir": ".",
-                    "run": "npm run format:check"
-                },
-                {
-                    "dir": ".",
-                    "run": "npm run lint"
-                },
-                {
-                    "dir": "web",
-                    "run": "npm run build"
-                },
-                {
-                    "dir": "web",
-                    "run": "npm test"
-                },
-                {
-                    "dir": "server",
-                    "run": "npm run check"
-                },
-                {
-                    "dir": "server",
-                    "run": "npm test"
-                }
+                { "dir": ".", "run": "npm run format:check" },
+                { "dir": ".", "run": "npm run lint" },
+                { "dir": "web", "run": "npm run build" },
+                { "dir": "web", "run": "npm test" },
+                { "dir": "server", "run": "npm run check" },
+                { "dir": "server", "run": "npm test" }
             ]
         },
         {
@@ -108,30 +54,12 @@
             "branch": "main",
             "packages": [".", "web", "server"],
             "checks": [
-                {
-                    "dir": ".",
-                    "run": "npm run format:check"
-                },
-                {
-                    "dir": ".",
-                    "run": "npm run lint"
-                },
-                {
-                    "dir": "web",
-                    "run": "npm run build"
-                },
-                {
-                    "dir": "web",
-                    "run": "npm test"
-                },
-                {
-                    "dir": "server",
-                    "run": "npm run check"
-                },
-                {
-                    "dir": "server",
-                    "run": "npm test"
-                }
+                { "dir": ".", "run": "npm run format:check" },
+                { "dir": ".", "run": "npm run lint" },
+                { "dir": "web", "run": "npm run build" },
+                { "dir": "web", "run": "npm test" },
+                { "dir": "server", "run": "npm run check" },
+                { "dir": "server", "run": "npm test" }
             ]
         },
         {
@@ -141,30 +69,12 @@
             "branch": "main",
             "packages": [".", "web", "server"],
             "checks": [
-                {
-                    "dir": ".",
-                    "run": "npm run format:check"
-                },
-                {
-                    "dir": ".",
-                    "run": "npm run lint"
-                },
-                {
-                    "dir": "web",
-                    "run": "npm run build"
-                },
-                {
-                    "dir": "web",
-                    "run": "npm test"
-                },
-                {
-                    "dir": "server",
-                    "run": "npm run check"
-                },
-                {
-                    "dir": "server",
-                    "run": "npm test"
-                }
+                { "dir": ".", "run": "npm run format:check" },
+                { "dir": ".", "run": "npm run lint" },
+                { "dir": "web", "run": "npm run build" },
+                { "dir": "web", "run": "npm test" },
+                { "dir": "server", "run": "npm run check" },
+                { "dir": "server", "run": "npm test" }
             ]
         },
         {
@@ -174,30 +84,12 @@
             "branch": "main",
             "packages": [".", "web", "server"],
             "checks": [
-                {
-                    "dir": ".",
-                    "run": "npm run format:check"
-                },
-                {
-                    "dir": ".",
-                    "run": "npm run lint"
-                },
-                {
-                    "dir": "web",
-                    "run": "npm run build"
-                },
-                {
-                    "dir": "web",
-                    "run": "npm test"
-                },
-                {
-                    "dir": "server",
-                    "run": "npm run check"
-                },
-                {
-                    "dir": "server",
-                    "run": "npm test"
-                }
+                { "dir": ".", "run": "npm run format:check" },
+                { "dir": ".", "run": "npm run lint" },
+                { "dir": "web", "run": "npm run build" },
+                { "dir": "web", "run": "npm test" },
+                { "dir": "server", "run": "npm run check" },
+                { "dir": "server", "run": "npm test" }
             ]
         },
         {
@@ -207,30 +99,12 @@
             "branch": "main",
             "packages": [".", "web", "server"],
             "checks": [
-                {
-                    "dir": ".",
-                    "run": "npm run format:check"
-                },
-                {
-                    "dir": ".",
-                    "run": "npm run lint"
-                },
-                {
-                    "dir": "web",
-                    "run": "npm run build"
-                },
-                {
-                    "dir": "web",
-                    "run": "npm test"
-                },
-                {
-                    "dir": "server",
-                    "run": "npm run check"
-                },
-                {
-                    "dir": "server",
-                    "run": "npm test"
-                }
+                { "dir": ".", "run": "npm run format:check" },
+                { "dir": ".", "run": "npm run lint" },
+                { "dir": "web", "run": "npm run build" },
+                { "dir": "web", "run": "npm test" },
+                { "dir": "server", "run": "npm run check" },
+                { "dir": "server", "run": "npm test" }
             ]
         },
         {
@@ -240,30 +114,12 @@
             "branch": "main",
             "packages": [".", "web", "server"],
             "checks": [
-                {
-                    "dir": ".",
-                    "run": "npm run format:check"
-                },
-                {
-                    "dir": ".",
-                    "run": "npm run lint"
-                },
-                {
-                    "dir": "web",
-                    "run": "npm run build"
-                },
-                {
-                    "dir": "web",
-                    "run": "npm test"
-                },
-                {
-                    "dir": "server",
-                    "run": "npm run check"
-                },
-                {
-                    "dir": "server",
-                    "run": "npm test"
-                }
+                { "dir": ".", "run": "npm run format:check" },
+                { "dir": ".", "run": "npm run lint" },
+                { "dir": "web", "run": "npm run build" },
+                { "dir": "web", "run": "npm test" },
+                { "dir": "server", "run": "npm run check" },
+                { "dir": "server", "run": "npm test" }
             ]
         },
         {
@@ -273,30 +129,12 @@
             "branch": "main",
             "packages": [".", "web", "server"],
             "checks": [
-                {
-                    "dir": ".",
-                    "run": "npm run format:check"
-                },
-                {
-                    "dir": ".",
-                    "run": "npm run lint"
-                },
-                {
-                    "dir": "web",
-                    "run": "npm run build"
-                },
-                {
-                    "dir": "web",
-                    "run": "npm test"
-                },
-                {
-                    "dir": "server",
-                    "run": "npm run check"
-                },
-                {
-                    "dir": "server",
-                    "run": "npm test"
-                }
+                { "dir": ".", "run": "npm run format:check" },
+                { "dir": ".", "run": "npm run lint" },
+                { "dir": "web", "run": "npm run build" },
+                { "dir": "web", "run": "npm test" },
+                { "dir": "server", "run": "npm run check" },
+                { "dir": "server", "run": "npm test" }
             ]
         },
         {
@@ -306,30 +144,12 @@
             "branch": "main",
             "packages": [".", "web", "server"],
             "checks": [
-                {
-                    "dir": ".",
-                    "run": "npm run format:check"
-                },
-                {
-                    "dir": ".",
-                    "run": "npm run lint"
-                },
-                {
-                    "dir": "web",
-                    "run": "npm run build"
-                },
-                {
-                    "dir": "web",
-                    "run": "npm test"
-                },
-                {
-                    "dir": "server",
-                    "run": "npm run check"
-                },
-                {
-                    "dir": "server",
-                    "run": "npm test"
-                }
+                { "dir": ".", "run": "npm run format:check" },
+                { "dir": ".", "run": "npm run lint" },
+                { "dir": "web", "run": "npm run build" },
+                { "dir": "web", "run": "npm test" },
+                { "dir": "server", "run": "npm run check" },
+                { "dir": "server", "run": "npm test" }
             ]
         },
         {
@@ -339,30 +159,12 @@
             "branch": "main",
             "packages": [".", "web", "server"],
             "checks": [
-                {
-                    "dir": ".",
-                    "run": "npm run format:check"
-                },
-                {
-                    "dir": ".",
-                    "run": "npm run lint"
-                },
-                {
-                    "dir": "web",
-                    "run": "npm run build"
-                },
-                {
-                    "dir": "web",
-                    "run": "npm test"
-                },
-                {
-                    "dir": "server",
-                    "run": "npm run check"
-                },
-                {
-                    "dir": "server",
-                    "run": "npm test"
-                }
+                { "dir": ".", "run": "npm run format:check" },
+                { "dir": ".", "run": "npm run lint" },
+                { "dir": "web", "run": "npm run build" },
+                { "dir": "web", "run": "npm test" },
+                { "dir": "server", "run": "npm run check" },
+                { "dir": "server", "run": "npm test" }
             ]
         },
         {
@@ -372,30 +174,12 @@
             "branch": "main",
             "packages": [".", "web", "server"],
             "checks": [
-                {
-                    "dir": ".",
-                    "run": "npm run format:check"
-                },
-                {
-                    "dir": ".",
-                    "run": "npm run lint"
-                },
-                {
-                    "dir": "web",
-                    "run": "npm run build"
-                },
-                {
-                    "dir": "web",
-                    "run": "npm test"
-                },
-                {
-                    "dir": "server",
-                    "run": "npm run check"
-                },
-                {
-                    "dir": "server",
-                    "run": "npm test"
-                }
+                { "dir": ".", "run": "npm run format:check" },
+                { "dir": ".", "run": "npm run lint" },
+                { "dir": "web", "run": "npm run build" },
+                { "dir": "web", "run": "npm test" },
+                { "dir": "server", "run": "npm run check" },
+                { "dir": "server", "run": "npm test" }
             ]
         },
         {
@@ -405,30 +189,12 @@
             "branch": "main",
             "packages": [".", "web", "server"],
             "checks": [
-                {
-                    "dir": ".",
-                    "run": "npm run format:check"
-                },
-                {
-                    "dir": ".",
-                    "run": "npm run lint"
-                },
-                {
-                    "dir": "web",
-                    "run": "npm run build"
-                },
-                {
-                    "dir": "web",
-                    "run": "npm test"
-                },
-                {
-                    "dir": "server",
-                    "run": "npm run check"
-                },
-                {
-                    "dir": "server",
-                    "run": "npm test"
-                }
+                { "dir": ".", "run": "npm run format:check" },
+                { "dir": ".", "run": "npm run lint" },
+                { "dir": "web", "run": "npm run build" },
+                { "dir": "web", "run": "npm test" },
+                { "dir": "server", "run": "npm run check" },
+                { "dir": "server", "run": "npm test" }
             ]
         },
         {
@@ -438,26 +204,11 @@
             "branch": "main",
             "packages": [".", "web", "server"],
             "checks": [
-                {
-                    "dir": ".",
-                    "run": "npm run format:check"
-                },
-                {
-                    "dir": ".",
-                    "run": "npm run lint"
-                },
-                {
-                    "dir": "web",
-                    "run": "npm run build"
-                },
-                {
-                    "dir": "server",
-                    "run": "npm run check"
-                },
-                {
-                    "dir": "server",
-                    "run": "npm test"
-                }
+                { "dir": ".", "run": "npm run format:check" },
+                { "dir": ".", "run": "npm run lint" },
+                { "dir": "web", "run": "npm run build" },
+                { "dir": "server", "run": "npm run check" },
+                { "dir": "server", "run": "npm test" }
             ]
         },
         {
@@ -467,22 +218,10 @@
             "branch": "main",
             "packages": [".", "web"],
             "checks": [
-                {
-                    "dir": ".",
-                    "run": "npm run format:check"
-                },
-                {
-                    "dir": ".",
-                    "run": "npm run lint"
-                },
-                {
-                    "dir": "web",
-                    "run": "npm run build"
-                },
-                {
-                    "dir": "web",
-                    "run": "npm test"
-                }
+                { "dir": ".", "run": "npm run format:check" },
+                { "dir": ".", "run": "npm run lint" },
+                { "dir": "web", "run": "npm run build" },
+                { "dir": "web", "run": "npm test" }
             ]
         },
         {
@@ -492,26 +231,11 @@
             "branch": "main",
             "packages": [".", "web"],
             "checks": [
-                {
-                    "dir": ".",
-                    "run": "npm run format:check"
-                },
-                {
-                    "dir": ".",
-                    "run": "npm run lint"
-                },
-                {
-                    "dir": "web",
-                    "run": "npm run build"
-                },
-                {
-                    "dir": "web",
-                    "run": "npm run build:panel"
-                },
-                {
-                    "dir": "web",
-                    "run": "npm test"
-                }
+                { "dir": ".", "run": "npm run format:check" },
+                { "dir": ".", "run": "npm run lint" },
+                { "dir": "web", "run": "npm run build" },
+                { "dir": "web", "run": "npm run build:panel" },
+                { "dir": "web", "run": "npm test" }
             ],
             "panel": {
                 "name": "VPS-Admin",
@@ -521,22 +245,10 @@
                 "pin": "web/panel.pin",
                 "build": "tools/build-panel.sh --pin {tag}",
                 "checks": [
-                    {
-                        "dir": ".",
-                        "run": "test -z \"$(gofmt -l .)\""
-                    },
-                    {
-                        "dir": ".",
-                        "run": "go vet ./..."
-                    },
-                    {
-                        "dir": ".",
-                        "run": "go test ./..."
-                    },
-                    {
-                        "dir": ".",
-                        "run": "go build -o /dev/null ./cmd/vps-admin"
-                    }
+                    { "dir": ".", "run": "test -z \"$(gofmt -l .)\"" },
+                    { "dir": ".", "run": "go vet ./..." },
+                    { "dir": ".", "run": "go test ./..." },
+                    { "dir": ".", "run": "go build -o /dev/null ./cmd/vps-admin" }
                 ]
             }
         },
@@ -547,30 +259,12 @@
             "branch": "master",
             "packages": [".", "web"],
             "checks": [
-                {
-                    "dir": ".",
-                    "run": "npm run format:check"
-                },
-                {
-                    "dir": ".",
-                    "run": "npm run lint"
-                },
-                {
-                    "dir": "web",
-                    "run": "npm run build"
-                },
-                {
-                    "dir": "web",
-                    "run": "npm test"
-                },
-                {
-                    "dir": ".",
-                    "run": "go vet ./..."
-                },
-                {
-                    "dir": ".",
-                    "run": "go test ./..."
-                }
+                { "dir": ".", "run": "npm run format:check" },
+                { "dir": ".", "run": "npm run lint" },
+                { "dir": "web", "run": "npm run build" },
+                { "dir": "web", "run": "npm test" },
+                { "dir": ".", "run": "go vet ./..." },
+                { "dir": ".", "run": "go test ./..." }
             ]
         },
         {
@@ -580,22 +274,10 @@
             "branch": "main",
             "packages": [".", "web"],
             "checks": [
-                {
-                    "dir": ".",
-                    "run": "npm run format:check"
-                },
-                {
-                    "dir": ".",
-                    "run": "npm run lint"
-                },
-                {
-                    "dir": "web",
-                    "run": "npm run build"
-                },
-                {
-                    "dir": "web",
-                    "run": "npm test"
-                }
+                { "dir": ".", "run": "npm run format:check" },
+                { "dir": ".", "run": "npm run lint" },
+                { "dir": "web", "run": "npm run build" },
+                { "dir": "web", "run": "npm test" }
             ]
         }
     ]
