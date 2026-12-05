@@ -37,6 +37,8 @@ const TABS: SettingsTab[] = [
 ];
 const autoplay = ref(true);
 const sharing = ref(false);
+const hdr = ref(true);
+const mentions = ref(true);
 </script>
 
 <template>
@@ -68,6 +70,17 @@ const sharing = ref(false);
                     </div>
                 </div>
             </section>
+        </template>
+        <!-- Rows of the app's own at the end of Appearance, and under the notification switches -->
+        <template #appearance>
+            <div class="linked slot-rows">
+                <SwitchRow v-model="hdr" icon="sun" label="HDR" hint="Brighter highlights where photos have them." />
+            </div>
+        </template>
+        <template #push>
+            <div class="linked slot-rows">
+                <SwitchRow v-model="mentions" icon="bell" label="Mentions" hint="When someone names you." />
+            </div>
         </template>
         <template #tab-library>
             <section class="card lib">
@@ -101,6 +114,9 @@ const sharing = ref(false);
 }
 .setting > .grow {
     flex: 1 1 200px;
+}
+.slot-rows {
+    margin-top: 12px;
 }
 .lib {
     max-width: calc(50% - 8px);

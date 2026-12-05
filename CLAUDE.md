@@ -11,20 +11,20 @@ The kit lives in the app's `node_modules`; a change made there is lost at the ne
 copied-and-changed kit file drifts the way the template copies did. What differs between apps goes
 through an extension point instead:
 
-| Need                                | Extension point                                                                                         |
-| ----------------------------------- | ------------------------------------------------------------------------------------------------------- |
-| The app's name, wordmark, id, mark  | `app.use(kit, { app, mark })` (`lib/kitConfig.ts`)                                                      |
-| Icons                               | `web/src/icons.ts` (`ICONS` + `IconRegistry`), `npm run icons`; remap a kit name there                  |
-| Another language, other wording     | `text` at install or `setKitText()` (`lib/kitText.ts`): every word of the kit, nowhere else             |
-| Theme storage key, default seed     | `theme` at install (`lib/theme.ts`, `ThemeConfig`)                                                      |
-| Notifications to the Launcher       | Opt-in: `theme.launcher: { notifications, relay }` and `launcherLink`; leave out when the app has none  |
-| App lock, push, storage connections | Optional features, off by default: `lock: true`, `PushControl`, `StorageCard`; nothing runs unless used |
-| API base, headers, error reading    | `api` at install (`configureApi`)                                                                       |
-| Settings page: tabs and cards       | `SettingsPage` props (`tabs`, `auth`, `push`…) and slots (`general`, `account`, `admin`, `tab-<id>`)    |
-| Sections, badges, top bar content   | `AppShell` props (`nav`, `brand`, `topbar`…) and slots (`topbar`, `topbar-end`, `overlay`, `backdrop`)  |
-| A component's look in one app       | Its CSS variables (`--select-bg`, `--snackbar-bottom-phone`, `--dlg-surface`, `--fab-bottom`…)          |
-| Extra fields on a kit type          | Declaration merging: `declare module '@beedywool/kit/lib/types' { interface SessionUser { … } }`        |
-| Service worker settings and routes  | `self.KIT_SW = { … }` in the app's `public/sw.js` (`web/public/sw-kit.js` lists them)                   |
+| Need                                | Extension point                                                                                                            |
+| ----------------------------------- | -------------------------------------------------------------------------------------------------------------------------- |
+| The app's name, wordmark, id, mark  | `app.use(kit, { app, mark })` (`lib/kitConfig.ts`)                                                                         |
+| Icons                               | `web/src/icons.ts` (`ICONS` + `IconRegistry`), `npm run icons`; remap a kit name there                                     |
+| Another language, other wording     | `text` at install or `setKitText()` (`lib/kitText.ts`): every word of the kit, nowhere else                                |
+| Theme storage key, default seed     | `theme` at install (`lib/theme.ts`, `ThemeConfig`)                                                                         |
+| Notifications to the Launcher       | Opt-in: `theme.launcher: { notifications, relay }` and `launcherLink`; leave out when the app has none                     |
+| App lock, push, storage connections | Optional features, off by default: `lock: true`, `PushControl`, `StorageCard`; nothing runs unless used                    |
+| API base, headers, error reading    | `api` at install (`configureApi`)                                                                                          |
+| Settings page: tabs and cards       | `SettingsPage` props (`tabs`, `auth`, `push`…) and slots (`general`, `account`, `admin`, `tab-<id>`, `appearance`, `push`) |
+| Sections, badges, top bar content   | `AppShell` props (`nav`, `brand`, `topbar`…) and slots (`topbar`, `topbar-end`, `overlay`, `backdrop`)                     |
+| A component's look in one app       | Its CSS variables (`--select-bg`, `--snackbar-bottom-phone`, `--dlg-surface`, `--fab-bottom`…)                             |
+| Extra fields on a kit type          | Declaration merging: `declare module '@beedywool/kit/lib/types' { interface SessionUser { … } }`                           |
+| Service worker settings and routes  | `self.KIT_SW = { … }` in the app's `public/sw.js` (`web/public/sw-kit.js` lists them)                                      |
 
 When none fits, add the extension point to the kit (a prop, a slot, a CSS variable, a hook, a
 kitText word), release it, then use it from the app. An app-only piece stays in the app's own

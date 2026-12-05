@@ -82,6 +82,8 @@ with sign-in) · **Admin** (kit, admins only). Map each old card:
 | Notifications (`PushControl`)                          | Kit's Account: `settings: { push: '/push', pushAbout }` at install; delete the card      |
 | App lock (`AppLockSettings`)                           | Kit's Account (from `lock: true` at install): delete the card                            |
 | The app's per-account options                          | `#account` slot                                                                          |
+| A row of the app's in Appearance (HDR)                 | `#appearance` slot: rows at the end of the kit's Appearance card (kit 0.3.4)             |
+| Which notifications (kinds) beside PushControl         | `#push` slot: rows under the kit's notification switches (kit 0.3.4)                     |
 | Access (`AccessCard`)                                  | Kit's Admin: delete it (`access-texts` for an app with its own words: Forge, PoGo Utils) |
 | The app's admin-only options                           | `#admin` slot; their routes stay behind `requireAdmin` on the server                     |
 | Server info, connections in Admin                      | Not in Admin: connections go to the Storage tab; drop server info or ask the owner       |

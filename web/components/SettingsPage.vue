@@ -10,6 +10,9 @@
 // (TabPanels). Two columns of cards in each kit tab, one under 900 px.
 // What the kit cards show comes from the install's `settings` (and `lock`); a prop of the same
 // name wins. Every word is kitText's.
+// Slots: `general`, `account`, `admin`, `tab-<id>` (cards); `appearance` (rows at the end of the
+// Appearance card: HDR in Frames) and `push` (rows under the notification switches: which kinds),
+// both empty unless the app fills them.
 // Off by default: `remember` (the page's own address reopens the tab last shown on this device),
 // `badges` (a count on General, Account or Admin), `only` (just these tabs, Stash while it's closed).
 import { computed, ref, useSlots, watch } from 'vue';
@@ -191,7 +194,7 @@ const accountSecond = computed(() => lock.value || Boolean(slots.account));
         <TabPanels :panel="current">
             <div v-if="current === GENERAL" class="cols">
                 <div class="col">
-                    <AppearanceCard :media="media" />
+                    <AppearanceCard :media="media"><slot name="appearance" /></AppearanceCard>
                     <AppCard />
                 </div>
                 <div class="col">
@@ -202,6 +205,7 @@ const accountSecond = computed(() => lock.value || Boolean(slots.account));
                                 <h2>{{ kt('pushTitle') }}</h2>
                             </div>
                             <PushControl :base="push" :about="pushAbout" />
+                            <slot name="push" />
                         </section>
                         <section v-if="lock" class="card">
                             <div class="card-head">
@@ -225,6 +229,7 @@ const accountSecond = computed(() => lock.value || Boolean(slots.account));
                             <h2>{{ kt('pushTitle') }}</h2>
                         </div>
                         <PushControl :base="push" :about="pushAbout" />
+                        <slot name="push" />
                     </section>
                 </div>
                 <div v-if="accountSecond" class="col">
