@@ -2,8 +2,10 @@
 // M3 filled text field for a number (the global `.tf` look). Empty means "no value" (null): a
 // filter left open (Escale, Pogo utils). A comma counts as the decimal point. `integer` takes whole
 // numbers only; `min` / `max` show what's wrong under the field while the value is kept as typed,
-// so typing can go on (the form decides whether to save). `help`: a one-line hint under it.
+// so typing can go on (the form decides whether to save). `required`: an emptied field says so
+// (Roundbar's settings can't be saved without a number). `help`: a one-line hint under it.
 import { computed } from 'vue';
+import { kt } from '../lib/kitText';
 
 const model = defineModel<number | null>({ required: true });
 const props = defineProps<{
@@ -14,6 +16,7 @@ const props = defineProps<{
     min?: number;
     max?: number;
     help?: string;
+    required?: boolean;
     // The words of the checks, for an app in another language
     messages?: { below?: (min: number) => string; above?: (max: number) => string };
 }>();
@@ -28,9 +31,11 @@ const text = computed({
 });
 const error = computed(() => {
     const v = model.value;
-    if (v == null) return '';
-    if (props.min != null && v < props.min) return props.messages?.below?.(props.min) ?? `At least ${props.min}`;
-    if (props.max != null && v > props.max) return props.messages?.above?.(props.max) ?? `At most ${props.max}`;
+    if (v == null || Number.isNaN(v)) return props.required ? kt('numRequired') : '';
+    if (props.min != null && v < props.min)
+        return props.messages?.below?.(props.min) ?? kt('numBelow', String(props.min));
+    if (props.max != null && v > props.max)
+        return props.messages?.above?.(props.max) ?? kt('numAbove', String(props.max));
     return '';
 });
 </script>

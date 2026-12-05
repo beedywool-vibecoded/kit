@@ -98,20 +98,8 @@ function probe() {
         }
         return false;
     }
-    // Where the block sits in its scrolled content: a scroll moves it on the screen, not in the page.
-    // Fixed blocks (bars, snackbars, dialogs) don't scroll with the page.
-    const fixedCache = new WeakMap();
-    function fixed(el) {
-        if (!fixedCache.has(el)) {
-            let f = false;
-            for (let e = el; e && !f; e = e.parentElement) {
-                const pos = getComputedStyle(e).position;
-                f = pos === 'fixed' || e.tagName === 'DIALOG';
-            }
-            fixedCache.set(el, f);
-        }
-        return fixedCache.get(el);
-    }
+    // Where the block sits in its scrolled content: a scroll moves it on the screen, not in the page
+    // (scrollOffset below).
     // A sticky block (a sheet dialog's header) stays put on the screen while its container scrolls
     const stickyCache = new WeakMap();
     function sticky(el) {
@@ -123,15 +111,21 @@ function probe() {
         }
         return stickyCache.get(el);
     }
+    // Scrolling containers move a block up to its nearest fixed ancestor (a modal dialog, a bar, the
+    // snackbar), never past it: the snackbar in a scrolling dialog stays put when the dialog scrolls
+    const posCache = new WeakMap();
+    function isFixedBox(e) {
+        if (!posCache.has(e)) posCache.set(e, getComputedStyle(e).position === 'fixed');
+        return posCache.get(e);
+    }
     function scrollOffset(el) {
         let x = 0;
         let y = 0;
-        if (sticky(el)) return { x, y };
-        const isFixed = fixed(el);
+        if (sticky(el) || isFixedBox(el)) return { x, y };
         for (let e = el.parentElement; e; e = e.parentElement) {
-            if (isFixed && (e === document.documentElement || e === document.body)) continue;
             x += e.scrollLeft;
             y += e.scrollTop;
+            if (isFixedBox(e)) break;
         }
         return { x, y };
     }

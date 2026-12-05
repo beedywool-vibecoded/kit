@@ -278,6 +278,11 @@ const texts = {
     atMost: fn((d) => `At most ${d}.`),
     atLeast: fn((d) => `At least ${d}.`),
     random: 'Random' as Text,
+
+    // NumField: the checks under the field (arg: the limit)
+    numRequired: 'Enter a number' as Text,
+    numBelow: fn((n) => `At least ${n}`),
+    numAbove: fn((n) => `At most ${n}`),
     randomRange: 'Random range' as Text,
     shortest: 'Shortest' as Text,
     longest: 'Longest' as Text,
