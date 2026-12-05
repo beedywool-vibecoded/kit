@@ -102,7 +102,10 @@ Steps:
   alone reopens the remembered tab.
 - An app whose tabs came back on the device where they were last left keeps that with `remember`;
   a count on Privacy or Admin goes on the kit's tab with `badges`; `only` hides the rest (kit 0.3.2).
-- An app without sign-in: `settings: { auth: false }`; its push and app lock cards show under General.
+- An app without sign-in: `settings: { auth: false }`. General is Appearance, App, the app's `#general`
+  cards, then its notifications and app lock, About last (kit 0.3.7); no Account, no Admin; the
+  app's own tabs follow General, each with a `short` label. An app with its own sign-in (VPS Admin's
+  panel) may give its last tab the id `account` (`/settings/account`) for it.
 - Words: the kit's are English (`settings*`, `theme*`, `install*`, `about*`, `account*`, `signOut*`);
   an app in another language (PoGo Utils, Forge) passes them in `text` at install.
 - `SettingsView.vue` shrinks to `<SettingsPage>` with the app's tabs and slots; the app's cards keep

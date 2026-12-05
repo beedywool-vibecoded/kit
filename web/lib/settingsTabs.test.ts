@@ -12,6 +12,17 @@ describe('settings tabs', () => {
         assert.deepEqual(visibleSettingsTabs({ appTabs: own, auth: false, user: admin }), ['general', ...own]);
         assert.deepEqual(visibleSettingsTabs({ appTabs: [], auth: false, user: null }), ['general']);
     });
+    it('an app with its own sign-in (auth: false) may have its own Account tab', () => {
+        assert.deepEqual(visibleSettingsTabs({ appTabs: ['servers', 'account'], auth: false, user: null }), [
+            'general',
+            'servers',
+            'account',
+        ]);
+        assert.deepEqual(visibleSettingsTabs({ appTabs: ['account', 'admin'], auth: false, user: null }), [
+            'general',
+            'account',
+        ]);
+    });
     it('a member: General, the app’s tabs, Account; no Admin', () => {
         assert.deepEqual(visibleSettingsTabs({ appTabs: own, auth: true, user: member }), [
             'general',

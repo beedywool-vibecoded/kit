@@ -9,7 +9,8 @@ import type { IconName } from './icons.ts';
 
 /** One of the app's own tabs (Sources, Storage, Wellbeing…), between General and Account. */
 export interface SettingsTab {
-    /** In the address: /settings/<id>. Not 'general', 'account' or 'admin' */
+    /** In the address: /settings/<id>. Not 'general', 'account' or 'admin' ('account' is allowed in an
+     *  app without the kit's sign-in, `auth: false`, for its own sign-in: VPS Admin's panel) */
     id: string;
     label: string;
     /** A shorter label for a phone, where the tabs share 360 px ("Wellbeing" → "Health") */
@@ -40,7 +41,8 @@ export interface TabRules {
 
 /** The tabs this person sees, in order. */
 export function visibleSettingsTabs(r: TabRules): string[] {
-    const own = r.appTabs.filter((id) => !KIT_TAB_IDS.includes(id));
+    // Without the kit's sign-in, an app with its own (VPS Admin's panel) may name a tab 'account'
+    const own = r.appTabs.filter((id) => !KIT_TAB_IDS.includes(id) || (!r.auth && id === ACCOUNT));
     const out = [GENERAL, ...own];
     if (r.auth && r.user) out.push(ACCOUNT);
     if (r.auth && r.user?.admin) out.push(ADMIN);

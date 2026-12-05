@@ -1,6 +1,7 @@
 <script setup lang="ts">
 // The settings page every app shows, in tabs, always in this order:
-//   General   Appearance, App (install, updates), the app's `general` cards, About (always last)
+//   General   Appearance, App (install, updates), the app's `general` cards (then, without Account,
+//             notifications and the app lock), About (always last)
 //   <app>     the app's own tabs (`tabs`: Sources, Storage, Wellbeing…), a component or a slot each
 //   Account   an app with sign-in: who you are and signing out, notifications, app lock, `account`
 //   Admin     admins only (the server checks again): Access, then the app's `admin` cards
@@ -105,7 +106,8 @@ const visible = computed(() =>
         only: props.only,
     })
 );
-const hasAccount = computed(() => visible.value.includes(ACCOUNT));
+// The kit's Account (an app's own 'account' tab, in an app without the kit's sign-in, isn't it)
+const hasAccount = computed(() => auth.value && visible.value.includes(ACCOUNT));
 
 const KIT_TABS: Record<string, () => AppTab> = {
     [GENERAL]: () => ({ id: GENERAL, label: kt('settingsGeneral'), icon: 'tune', badge: props.badges?.general }),
@@ -203,6 +205,8 @@ const accountSecond = computed(() => lock.value || Boolean(slots.account));
                     <AppCard v-if="cfg.appCard !== false" />
                 </div>
                 <div class="col">
+                    <!-- Without Account: the app's general cards, then its notifications and app lock -->
+                    <slot v-if="!hasAccount" name="general" />
                     <template v-if="!hasAccount">
                         <section v-if="push" class="card">
                             <div class="card-head">
@@ -220,12 +224,12 @@ const accountSecond = computed(() => lock.value || Boolean(slots.account));
                             <AppLockSettings />
                         </section>
                     </template>
-                    <slot name="general" />
+                    <slot v-if="hasAccount" name="general" />
                     <AboutCard />
                 </div>
             </div>
 
-            <div v-else-if="current === ACCOUNT" class="cols" :class="{ one: !accountSecond }">
+            <div v-else-if="current === ACCOUNT && hasAccount" class="cols" :class="{ one: !accountSecond }">
                 <div class="col">
                     <AccountCard />
                     <section v-if="push" class="card">
