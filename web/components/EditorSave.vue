@@ -57,7 +57,6 @@ onBeforeUnmount(hide);
             class="more st"
             :class="{ open }"
             :aria-label="kt('edMoreWaysToSave')"
-            aria-haspopup="menu"
             :aria-expanded="open"
             :disabled="disabled && items.every((i) => i.disabled)"
             @click="open ? hide() : show()"

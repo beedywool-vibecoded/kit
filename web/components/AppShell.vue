@@ -255,7 +255,6 @@ onBeforeUnmount(() => {
                     class="hub"
                     :class="{ open: moreOpen, cur: moreActive }"
                     :aria-expanded="moreOpen"
-                    aria-haspopup="true"
                     aria-controls="hub-menu"
                     :aria-label="moreOpen ? kt('closeMoreSections') : kt('moreSections')"
                     @click="moreOpen ? closeMenu() : openMenu()"

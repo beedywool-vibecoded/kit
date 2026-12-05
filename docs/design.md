@@ -456,7 +456,9 @@ Never draw an icon in code, never an emoji.
 - Sizes: 22 px default, 18 px in buttons, 20 px in rows, switch rows and form sections, 16 px in
   chips; 26 px in the hub menu, 30 px on the hub.
 - **Outlined** by default; **filled** for the current section, a chosen state, the app glyph.
-- Every icon-only button has an `aria-label` and a `v-tip`.
+- Every icon-only button has an `aria-label` and a `v-tip`. No `aria-haspopup` on one (a ⋮ menu):
+  Chrome on Android then treats it as a pop-up button and drops its label from what the phone reads
+  out (`content-desc`); `aria-expanded` already says the menu is open.
 
 ## 14. Writing
 

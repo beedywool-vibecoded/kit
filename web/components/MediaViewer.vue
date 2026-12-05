@@ -1233,7 +1233,6 @@ const progressValue = computed(() =>
                     type="button"
                     class="icon-btn st"
                     :aria-label="kt('mvMore')"
-                    aria-haspopup="menu"
                     :aria-expanded="menuOpen"
                     @click="menuOpen = !menuOpen"
                 >

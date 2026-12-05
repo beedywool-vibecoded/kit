@@ -115,7 +115,6 @@ defineExpose({ show, hide });
             class="icon-btn st"
             :disabled="disabled"
             :aria-label="label ?? kt('moreActions')"
-            aria-haspopup="menu"
             :aria-expanded="open"
             @click="open ? hide() : show()"
         >

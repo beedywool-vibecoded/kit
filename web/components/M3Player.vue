@@ -1061,7 +1061,6 @@ defineExpose({ video, tap, handleKey, pause: () => video.value?.pause() });
                     class="m3p-btn st"
                     :class="{ on: menu === 'speed', label: rate !== 1 }"
                     :aria-label="kt('playerPlaybackSpeed')"
-                    aria-haspopup="menu"
                     :aria-expanded="menu === 'speed'"
                     @click="openMenu('speed', $event)"
                 >
@@ -1075,7 +1074,6 @@ defineExpose({ video, tap, handleKey, pause: () => video.value?.pause() });
                     class="m3p-btn st"
                     :class="{ on: menu === 'quality' }"
                     :aria-label="kt('playerQuality')"
-                    aria-haspopup="menu"
                     :aria-expanded="menu === 'quality'"
                     @click="openMenu('quality', $event)"
                 >
