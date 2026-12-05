@@ -216,7 +216,7 @@ const accountSecond = computed(() => lock.value || Boolean(slots.account));
                 </div>
             </div>
 
-            <div v-else-if="current === ACCOUNT" class="cols" :class="{ one: !accountSecond && !push }">
+            <div v-else-if="current === ACCOUNT" class="cols" :class="{ one: !accountSecond }">
                 <div class="col">
                     <AccountCard />
                     <section v-if="push" class="card">

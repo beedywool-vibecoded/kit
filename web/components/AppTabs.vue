@@ -3,7 +3,9 @@
 // scrolling sideways when they do not fit (the hidden side fades, lib/hscroll.ts).
 // `compact` (the settings page): on a phone the tabs share the row equally and show their `short`
 // label, so five fit at 360 px; a sixth scrolls. A shortened tab keeps its full label for screen
-// readers and the tooltip.
+// readers and the tooltip. When that row scrolls, the chosen tab is scrolled into it (an address
+// that opens the sixth tab shows it chosen).
+import { nextTick, onMounted, ref, watch } from 'vue';
 import { kt } from '../lib/kitText';
 import Icon, { type IconName } from './Icon.vue';
 
@@ -16,11 +18,30 @@ export interface AppTab {
     short?: string;
 }
 const tab = defineModel<string>({ required: true });
-defineProps<{ tabs: AppTab[]; label?: string; compact?: boolean }>();
+const props = defineProps<{ tabs: AppTab[]; label?: string; compact?: boolean }>();
+
+const row = ref<HTMLElement | null>(null);
+// Only the row moves, sideways, and only as far as needed to show the chosen tab whole
+function reveal(smooth: boolean) {
+    const nav = row.value;
+    const on = nav?.querySelector<HTMLElement>('.ptab.on');
+    if (!props.compact || !nav || !on || nav.scrollWidth <= nav.clientWidth + 1) return;
+    const box = on.getBoundingClientRect();
+    const left = box.left - nav.getBoundingClientRect().left + nav.scrollLeft;
+    const right = left + box.width;
+    let to = nav.scrollLeft;
+    if (left < nav.scrollLeft) to = left;
+    else if (right > nav.scrollLeft + nav.clientWidth) to = right - nav.clientWidth;
+    if (to === nav.scrollLeft) return;
+    const still = matchMedia('(prefers-reduced-motion: reduce)').matches;
+    nav.scrollTo({ left: to, behavior: smooth && !still ? 'smooth' : 'auto' });
+}
+onMounted(() => reveal(false));
+watch(tab, () => void nextTick(() => reveal(true)));
 </script>
 
 <template>
-    <nav class="ptabs stack" :class="{ compact }" :aria-label="label ?? kt('sections')">
+    <nav ref="row" class="ptabs stack" :class="{ compact }" :aria-label="label ?? kt('sections')">
         <button
             v-for="t in tabs"
             :key="t.id"
