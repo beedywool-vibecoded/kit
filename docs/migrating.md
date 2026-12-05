@@ -67,7 +67,8 @@ variables, `kitText`, `createServer` options and hooks; the table is in CLAUDE.m
 
 ## Settings page (kit 0.3.0)
 
-Every app's settings become the kit's `SettingsPage` (worked example: app-template). The owner's
+Every app's settings become the kit's `SettingsPage` (worked examples: app-template, verse 73c8d85,
+cadence dcdef82, frames b41d349, stash d813dc4). The owner's
 order, the same in every app: **General** (kit) · **the app's own tabs** · **Account** (kit, an app
 with sign-in) · **Admin** (kit, admins only). Map each old card:
 
@@ -95,6 +96,9 @@ Steps:
   (`@beedywool/kit/lib/settingsTabs`), or every tab switch replaces the whole page.
 - Old links: `/settings?tab=x` (Stash) opens `/settings/x` on its own; `#hash` links to a card need
   a `/settings/<tab>` address instead. The Launcher's `notifications` path becomes `/settings/account`.
+  A tab that went away (Stash's Privacy, now in Account) redirects in the app's router (`beforeEach`:
+  `?tab=privacy` and `#people` to `/settings/account`); General through `?tab=general`, since `/settings`
+  alone reopens the remembered tab.
 - An app whose tabs came back on the device where they were last left keeps that with `remember`;
   a count on Privacy or Admin goes on the kit's tab with `badges`; `only` hides the rest (kit 0.3.2).
 - An app without sign-in: `settings: { auth: false }`; its push and app lock cards show under General.
