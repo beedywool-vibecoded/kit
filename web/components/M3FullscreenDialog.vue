@@ -164,8 +164,9 @@ dialog.fs:not([open])::backdrop {
     display: flex;
     align-items: center;
     gap: 8px;
-    min-height: 64px;
-    padding: 8px 12px 8px 8px;
+    min-height: calc(64px + env(safe-area-inset-top));
+    /* Clear of the status bar in a native shell (0 in a browser) */
+    padding: calc(8px + env(safe-area-inset-top)) 12px 8px 8px;
     flex: none;
     border-bottom: 1px solid var(--sch);
 }

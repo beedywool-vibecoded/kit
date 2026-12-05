@@ -381,7 +381,9 @@ onBeforeUnmount(() => {
     flex-direction: column;
     align-items: center;
     gap: 6px;
-    padding: 20px 0;
+    /* A native shell draws under the status bar (edge to edge): the inset keeps the logo clear.
+       It is 0 in a browser tab and an installed PWA, so their layout doesn't change. */
+    padding: calc(20px + env(safe-area-inset-top)) 0 20px;
     border-right: 1px solid var(--sch);
     /* Many sections on a short window: the rail scrolls, not the page */
     overflow-y: auto;
@@ -459,7 +461,7 @@ onBeforeUnmount(() => {
     flex: 1;
     min-width: 0;
     overflow-x: var(--main-overflow-x, visible);
-    padding: 24px var(--page-gutter, 32px) calc(48px + var(--shell-bottom-space, 0px));
+    padding: calc(24px + env(safe-area-inset-top)) var(--page-gutter, 32px) calc(48px + var(--shell-bottom-space, 0px));
 }
 .content {
     max-width: var(--content-max, 1340px);
@@ -478,8 +480,8 @@ onBeforeUnmount(() => {
     position: sticky;
     top: 0;
     z-index: 20;
-    margin: -24px calc(-1 * var(--page-gutter, 32px)) 20px;
-    padding: 16px var(--page-gutter, 32px) 12px;
+    margin: calc(-24px - env(safe-area-inset-top)) calc(-1 * var(--page-gutter, 32px)) 20px;
+    padding: calc(16px + env(safe-area-inset-top)) var(--page-gutter, 32px) 12px;
     background: var(--surface);
 }
 .brand {
@@ -704,11 +706,11 @@ onBeforeUnmount(() => {
     }
     /* 96: above the bottom bar */
     .main-col {
-        padding: 16px 16px calc(96px + var(--shell-bottom-space, 0px));
+        padding: calc(16px + env(safe-area-inset-top)) 16px calc(96px + var(--shell-bottom-space, 0px));
     }
     .topbar.sticky {
-        margin: -16px -16px 20px;
-        padding: 12px 16px;
+        margin: calc(-16px - env(safe-area-inset-top)) -16px 20px;
+        padding: calc(12px + env(safe-area-inset-top)) 16px 12px;
     }
     .brand {
         font-size: 22px;
