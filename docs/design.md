@@ -69,7 +69,9 @@ paint is already right.
 - **Mode**: Light, Dark, System (default). Settings → Appearance shows both, saved in the browser
   (`<app id>.seed`, `<app id>.mode`).
 - **`<meta name="theme-color">`** is set to `--surface` on every change: the status bar and the
-  app's top area read as one band.
+  app's top area read as one band. In a native shell (a Capacitor APK, edge to edge) the page runs
+  under a transparent status bar: AppShell keeps a fixed `--surface` band as tall as
+  `env(safe-area-inset-top)` over it (0 in a browser), so scrolled content never shows under the clock.
 - **Launcher theme sharing**: inside the Launcher's frame, the Launcher's seed and mode win, live
   (`external` in `theme.ts`, protocol in [theme-sharing.md](theme-sharing.md)). Appearance then
   shows the tertiary note "Controlled by an external source…" and its controls are inert at 38 %

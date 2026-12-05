@@ -359,6 +359,11 @@ onBeforeUnmount(() => {
 
         <!-- Over every page: FABs, a mini player, upload bubbles, a side panel (WidgetBar) -->
         <slot name="overlay" />
+
+        <!-- A native shell draws the page under a transparent status bar: this band, as tall as the
+             status bar (0 in a browser and an installed PWA, whose bar is painted by the OS in
+             theme-color), keeps scrolled content from showing under the clock -->
+        <div class="status-band" aria-hidden="true" />
     </div>
 </template>
 
@@ -483,6 +488,17 @@ onBeforeUnmount(() => {
     margin: calc(-24px - env(safe-area-inset-top)) calc(-1 * var(--page-gutter, 32px)) 20px;
     padding: calc(16px + env(safe-area-inset-top)) var(--page-gutter, 32px) 12px;
     background: var(--surface);
+}
+.status-band {
+    position: fixed;
+    top: 0;
+    left: 0;
+    right: 0;
+    /* Under the hub's scrim (28), above the page and its sticky bars */
+    z-index: 27;
+    height: env(safe-area-inset-top);
+    background: var(--surface);
+    pointer-events: none;
 }
 .brand {
     font-size: 30px;
