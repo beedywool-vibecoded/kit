@@ -216,12 +216,13 @@
             "path": "../pogo-utils",
             "repo": "beedywool-vibecoded/pogo-utils",
             "branch": "main",
-            "packages": [".", "web"],
+            "packages": [".", "web", "server"],
             "checks": [
                 { "dir": ".", "run": "npm run format:check" },
                 { "dir": ".", "run": "npm run lint" },
                 { "dir": "web", "run": "npm run build" },
-                { "dir": "web", "run": "npm test" }
+                { "dir": "web", "run": "npm test" },
+                { "dir": "server", "run": "npm test" }
             ]
         },
         {
