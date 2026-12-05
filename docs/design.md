@@ -257,6 +257,7 @@ and jitters).
 | Dialog close                              | fade + scale 0.96, 180–200 ms `--ease` (sheets slide 40 px down)                                                                                                 |
 | List moves (`TransitionGroup .list-move`) | `transform` 380 ms `--ease` (Vue moves items with transform: transition `transform`, not `translate`)                                                            |
 | Shape loader (`ShapeLoader`)              | every 700 ms the next shape and a 140° turn, 650 ms spring; paused off screen                                                                                    |
+| Skeleton to content (`LoadSwap`)          | shown after 300 ms, at least 500 ms; skeleton out 200 ms `--ease`, content in 280 ms `--ease-decel`, height glides (`slowEffects`)                               |
 | Tooltip                                   | fade + 4 px, 150 ms                                                                                                                                              |
 | Switch thumb                              | 16 → 24 px and slides, 350 ms `cubic-bezier(0.34, 1.56, 0.64, 1)`                                                                                                |
 | Numbers that change (`RollingText`)       | each changed digit rolls out and in (from above when counting down)                                                                                              |
@@ -366,6 +367,7 @@ visible change is done; the output must be all zeros.
 | `DurationPicker`, `MinutesChoice`, `CustomChoice`, `DurationDialog`      | Durations and amounts: presets plus "Custom"                                                                                                                                                                                                                                                                                                                   |
 | `StatTiles`                                                              | A few numbers at a glance, one `hero`                                                                                                                                                                                                                                                                                                                          |
 | `SkeletonBlock`                                                          | A card loading (`rows`, `lines`, `tiles`, `item`: a list card's exact height)                                                                                                                                                                                                                                                                                  |
+| `LoadSwap`, `useLoadState`                                               | Network data loading: the skeleton only after 300 ms, at least 500 ms, a cross-fade, never on a refetch (§11)                                                                                                                                                                                                                                                  |
 | `ShapeLoader`                                                            | Waiting in place; `small` inside a button, `contained` on a surface                                                                                                                                                                                                                                                                                            |
 | `ProgressBar`                                                            | A share done (0..1, or `max`); `null` sweeps while the amount is unknown                                                                                                                                                                                                                                                                                       |
 | `NumField`                                                               | A number: comma or dot, `integer`, `min` / `max` with an error line, empty = no value                                                                                                                                                                                                                                                                          |
@@ -389,8 +391,42 @@ visible change is done; the output must be all zeros.
   `confirm()`.
 - **Empty state**: a card with the mark (72 px), a short `h2` ("No items yet"), one sentence on
   what to do, and the action when there is one.
-- **Loading**: a skeleton shaped like what comes (keeps the height); a small shape loader in the
-  button that was pressed (the button stays, disabled).
+- **Loading**: a skeleton shaped like what comes (keeps the height), drawn by `LoadSwap` (below); a
+  small shape loader in the button that was pressed (the button stays, disabled).
+
+### When a skeleton, and how
+
+A skeleton is for the **first load of network data** for a card, a list or a page part that takes
+time: the songs list, a page opened by its address, an invite, a dialog's list fetched on open.
+**Never** for:
+
+- data that is local or already here: IndexedDB, a store filled earlier, something computed in the
+  browser (a rhyme list, a count), a saved copy from the service worker: show it at once;
+- a **refetch** or a background refresh of data already shown: keep the old content (dim it if it
+  matters) until the new one is in; a list shown once is kept in a module-level store so coming back
+  to the page shows it at once and refreshes it quietly;
+- very small content (a name, a count, one or two short rows): leave the place empty or keep the
+  text that was there;
+- a dialog that opens with its data, or waits for it before opening: no skeleton inside it.
+
+Timing, the same in every app (`lib/loadTiming.ts`):
+
+| Rule    | Value                                                                                                      |
+| ------- | ---------------------------------------------------------------------------------------------------------- |
+| Delay   | Nothing for **300 ms** (`SKELETON_DELAY`); the skeleton's place is kept, invisible, so nothing below moves |
+| Minimum | Once shown, the skeleton stays **500 ms** at least (`SKELETON_MIN`): it never flashes                      |
+| Swap    | Cross-fade (skeleton out 200 ms `--ease`, content in 280 ms `--ease-decel`), then the height glides        |
+| Refetch | Never again once the content is shown; only a new subject (another id: a new `:key`) waits again           |
+| Reduced | Same timing, no fade, no glide                                                                             |
+
+Use **`LoadSwap`** (`:ready`, a `skeleton` slot, the content in the default slot); it draws all of
+the above (`:glide="false"` inside a `HeightGlide`; `:delay="0"` in a dialog that already waited for
+its data before opening). `useLoadState(source)` (`lib/loadState.ts`) gives the same `phase` (`wait`, `skeleton`,
+`content`) for markup of your own. Size the skeleton **like the real content**: the same rows
+(`SkeletonBlock` `item` is a list card's exact height, `rows` the height of `.row` rows), as many as
+usually come (the count seen last time when there is one), in the same cards. Never a hand-made card
+frame around a skeleton that shows before the bars do: the frame is part of the skeleton slot.
+
 - **Errors**: the server's `detail` goes to `toastError()` as is: servers write messages for
   people (see §14).
 - **Offline**: the red icon in the top bar; a page showing a saved copy says so in a red note:

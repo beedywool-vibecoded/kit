@@ -26,6 +26,7 @@ import RollingText from '@beedywool/kit/components/RollingText.vue';
 import SectionList from '@beedywool/kit/components/SectionList.vue';
 import ShapeLoader from '@beedywool/kit/components/ShapeLoader.vue';
 import SkeletonBlock from '@beedywool/kit/components/SkeletonBlock.vue';
+import LoadSwap from '@beedywool/kit/components/LoadSwap.vue';
 import StatTiles, { type Tile } from '@beedywool/kit/components/StatTiles.vue';
 import SwitchRow from '@beedywool/kit/components/SwitchRow.vue';
 import CustomChoice from '@beedywool/kit/components/CustomChoice.vue';
@@ -74,6 +75,21 @@ const minutes = ref(60);
 const random = ref(false);
 const range = ref({ min: 60, max: 180 });
 const delay = ref(15);
+// LoadSwap: a list "fetched" with a chosen wait. A new load is a new subject (the key), a refetch
+// keeps the list on screen
+const people = ref<string[] | null>(null);
+const peopleKey = ref(0);
+let peopleTimer: ReturnType<typeof setTimeout> | undefined;
+const PEOPLE = ['Ada Lovelace', 'Grace Hopper', 'Alan Turing'];
+function fetchPeople(ms: number, fresh: boolean) {
+    clearTimeout(peopleTimer);
+    if (fresh) {
+        people.value = null;
+        peopleKey.value++;
+    }
+    peopleTimer = setTimeout(() => (people.value = [...PEOPLE]), ms);
+}
+fetchPeople(1200, true);
 const MENU: MenuItem[] = [
     { label: 'Edit', icon: 'edit', run: () => toast('Edit') },
     { label: 'Share', icon: 'share', run: () => toast('Share') },
@@ -532,6 +548,31 @@ async function ask() {
                     </div>
                     <SkeletonBlock kind="rows" :count="2" />
                     <SkeletonBlock kind="tiles" :count="3" />
+                    <p class="muted small rule">
+                        LoadSwap: nothing for 300 ms (the place is kept), then the skeleton for at least 500 ms, then a
+                        cross-fade to the content; a refetch keeps the content.
+                    </p>
+                    <div class="wrap">
+                        <button type="button" class="btn btn-tonal st" @click="fetchPeople(150, true)">
+                            Quick load
+                        </button>
+                        <button type="button" class="btn btn-tonal st" @click="fetchPeople(1500, true)">
+                            Slow load
+                        </button>
+                        <button type="button" class="btn btn-text st" @click="fetchPeople(1500, false)">Refetch</button>
+                    </div>
+                    <LoadSwap :key="peopleKey" :ready="people !== null">
+                        <template #skeleton><SkeletonBlock kind="rows" :count="3" /></template>
+                        <div class="demo-people">
+                            <div v-for="n in people" :key="n" class="row demo-person">
+                                <span class="demo-av">{{ n[0] }}</span>
+                                <span class="demo-who">
+                                    <span>{{ n }}</span>
+                                    <span class="muted small">Editor</span>
+                                </span>
+                            </div>
+                        </div>
+                    </LoadSwap>
                 </section>
 
                 <section class="card" data-ref="shapes">
@@ -633,6 +674,33 @@ async function ask() {
 </template>
 
 <style scoped>
+/* The same box as SkeletonBlock's rows (styles.css .row rows, 12 px apart, 4 px above and below) */
+.demo-people {
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+    padding: 4px 0;
+}
+.demo-person > * {
+    flex: none;
+}
+.demo-av {
+    display: grid;
+    place-items: center;
+    width: 40px;
+    height: 40px;
+    border-radius: 20px;
+    background: var(--secc);
+    color: var(--on-secc);
+    font-weight: 500;
+}
+.demo-who {
+    display: flex;
+    flex-direction: column;
+    justify-content: center;
+    height: 40px;
+    line-height: 1.3;
+}
 .cols {
     display: flex;
     gap: 16px;

@@ -5,6 +5,8 @@
 // one). Keeps the card at its final height so nothing jumps when the data arrives. Reduced motion: still.
 // It fades in only after 300 ms (--sk-delay): a quick load goes straight from nothing to the content,
 // without a flash of grey in between (Frames). Its height is there from the start all the same.
+// Put it in LoadSwap's `skeleton` slot: LoadSwap adds the rest of the timing (shown at least 500 ms,
+// a cross-fade to the content, never again on a refetch) and sets --sk-delay to 0 (it does the wait).
 // A shape of the app's own (a photo grid, an album cover): `kind="custom"` and the bars in the
 // default slot, each with the class `sk-bar` (`sk-thin` for a details line); the app lays them out.
 import { kt } from '../lib/kitText';
