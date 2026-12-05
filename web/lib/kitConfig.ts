@@ -40,6 +40,8 @@ export interface KitSettings {
     pushDetailsHint?: string;
     /** The side by side setting in Appearance (an app with MediaViewer or MediaEditor) */
     media?: boolean;
+    /** The App card (installing as a PWA, how updates come). Default true; false for a native shell */
+    appCard?: boolean;
     /** The app lock card; set by the install's `lock` */
     lock?: boolean;
 }

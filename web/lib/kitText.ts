@@ -123,6 +123,11 @@ const texts = {
     aboutChecking: 'Checking…' as Text,
     aboutCheck: 'Check' as Text,
     aboutReload: 'Reload' as Text,
+    // lib/appUpdate.ts: an app updated from its releases (a native shell)
+    aboutUpdateOut: fn((v) => `Version ${v} is out.`),
+    aboutUnreachable: "Can't check from the app." as Text,
+    aboutInstall: 'Install' as Text,
+    aboutOpenReleases: 'Open releases' as Text,
     accountSignedIn: 'Signed in' as Text,
     accountNoSignIn: 'No sign-in on this server (AUTH=none)' as Text,
     accountSso: 'BlackLight account' as Text,

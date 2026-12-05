@@ -21,6 +21,7 @@ import { configureApi, type ApiConfig } from './lib/api';
 import { initLauncherLink, type LauncherLinkOptions } from './lib/launcherLink';
 import { initLauncherPath } from './lib/launcherPath';
 import { reloadOnStaleChunks } from './lib/staleChunks';
+import { configureAppUpdater, type AppUpdater } from './lib/appUpdate';
 
 export interface KitOptions {
     /** Name, wordmark and storage prefix */
@@ -46,6 +47,10 @@ export interface KitOptions {
     launcherLink?: LauncherLinkOptions | boolean;
     /** The settings page's kit cards: sign-in, push, media (components/SettingsPage.vue) */
     settings?: Omit<KitSettings, 'lock'>;
+    /** Optional: where a native shell's new versions come from (lib/appUpdate.ts, githubReleaseUpdater
+     *  in lib/updateSource.ts). About checks with it instead of the service worker. Usually with
+     *  `pwa: false` and `settings: { appCard: false }` */
+    updates?: AppUpdater;
 }
 
 export const kit: Plugin<[KitOptions]> = {
@@ -54,6 +59,7 @@ export const kit: Plugin<[KitOptions]> = {
         if (o.icons) registerIcons(o.icons);
         if (o.text) setKitText(o.text);
         if (o.api) configureApi(o.api);
+        configureAppUpdater(o.updates);
         // Theme first: the first paint already has the right colors (and the Launcher's, in its frame)
         initTheme(o.theme);
         if (o.pwa !== false) initPWA(o.pwa || {});
@@ -87,3 +93,5 @@ export { kt, setKitText } from './lib/kitText';
 export type { KitTextKey, KitText } from './lib/kitText';
 export type { ThemeConfig } from './lib/theme';
 export type { ApiConfig } from './lib/api';
+export type { AppUpdater, AppUpdateFound } from './lib/appUpdate';
+export { githubReleaseUpdater, compareVersions } from './lib/updateSource';

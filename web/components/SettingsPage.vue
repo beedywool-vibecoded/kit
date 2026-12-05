@@ -9,7 +9,8 @@
 // (lib/settingsTabs.ts `pageKey` keeps the page while its tabs change). Switching a tab glides
 // (TabPanels). Two columns of cards in each kit tab, one under 900 px.
 // What the kit cards show comes from the install's `settings` (and `lock`); a prop of the same
-// name wins. Every word is kitText's.
+// name wins. `settings.appCard: false` leaves out the App card (a native shell isn't installed from
+// the browser). Every word is kitText's.
 // Slots: `general`, `account`, `admin`, `tab-<id>` (cards); `appearance` (rows at the end of the
 // Appearance card: HDR in Frames) and `push` (rows under the notification switches: which kinds),
 // both empty unless the app fills them.
@@ -199,7 +200,7 @@ const accountSecond = computed(() => lock.value || Boolean(slots.account));
             <div v-if="current === GENERAL" class="cols">
                 <div class="col">
                     <AppearanceCard :media="media"><slot name="appearance" /></AppearanceCard>
-                    <AppCard />
+                    <AppCard v-if="cfg.appCard !== false" />
                 </div>
                 <div class="col">
                     <template v-if="!hasAccount">

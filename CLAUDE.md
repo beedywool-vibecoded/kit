@@ -25,6 +25,7 @@ through an extension point instead:
 | A component's look in one app       | Its CSS variables (`--select-bg`, `--snackbar-bottom-phone`, `--dlg-surface`, `--fab-bottom`…)                             |
 | Extra fields on a kit type          | Declaration merging: `declare module '@beedywool/kit/lib/types' { interface SessionUser { … } }`                           |
 | Service worker settings and routes  | `self.KIT_SW = { … }` in the app's `public/sw.js` (`web/public/sw-kit.js` lists them)                                      |
+| A native shell's updates (an APK)   | `updates` at install (`lib/appUpdate.ts`, `githubReleaseUpdater`), with `pwa: false` and `settings: { appCard: false }`    |
 
 When none fits, add the extension point to the kit (a prop, a slot, a CSS variable, a hook, a
 kitText word), release it, then use it from the app. An app-only piece stays in the app's own

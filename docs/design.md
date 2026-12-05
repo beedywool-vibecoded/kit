@@ -449,7 +449,9 @@ Never draw an icon in code, never an emoji.
   with its time). Offline, the copy comes back marked (`x-offline-copy`); `savedCopies` in
   `lib/api.ts` tells the page. Signing out deletes them (`CLEAR_PRIVATE`).
 - Updates: the new service worker waits; Settings → General → About shows "Update ready." and Reload; nothing reloads by
-  surprise.
+  surprise. A native shell (a Capacitor APK) has no service worker: it passes `updates` at install
+  (`githubReleaseUpdater`, its GitHub releases) and About checks there, offering Install for a newer
+  version or Open releases when the app can't read them (a private repository).
 - Push: `PushControl` subscribes this browser; the server sends with `notifyUser()`; a tap opens
   the notification's page in an open window of the app.
 - Install: the browser's prompt is kept and offered by an "Install app" button (phone top bar,
