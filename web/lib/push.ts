@@ -62,12 +62,13 @@ export interface PushState {
     error: string;
 }
 
-/** `base`: '/push' for the account (another base for a public page with its own push routes). */
-export function usePush(base: string, opts: { quiet401?: boolean } = {}) {
+/** `base`: '/push' for the account (another base for a public page with its own push routes).
+ *  `detailsDefault`: what "Show details" is for a device the server doesn't know yet (default off). */
+export function usePush(base: string, opts: { quiet401?: boolean; detailsDefault?: boolean } = {}) {
     const state = reactive<PushState>({
         ready: false,
         on: false,
-        details: false,
+        details: opts.detailsDefault ?? false,
         busy: false,
         permission: pushSupported ? Notification.permission : 'unsupported',
         message: '',
@@ -101,7 +102,9 @@ export function usePush(base: string, opts: { quiet401?: boolean } = {}) {
                     ? await call<{ subscribed: boolean; details: boolean }>('/status', { endpoint: sub.endpoint })
                     : null;
             state.on = Boolean(s?.subscribed);
-            state.details = Boolean(s?.details);
+            // The server's answer when it was asked (it may remember an unsubscribed device's choice);
+            // without a browser subscription nobody knows this device yet: the app's default
+            state.details = s ? Boolean(s.details) : (opts.detailsDefault ?? false);
         } catch {
             // keep the last known status
         }

@@ -67,6 +67,9 @@ export interface PushOptions {
     /** The test notification, in the app's words (default: the app's name, "Notifications are on").
      *  A function when it depends on the request (Lock: a keyholder link's test opens its own page). */
     testNotice?: TestNotice | ((req: Request) => TestNotice);
+    /** "Show details" for a browser not subscribed yet, as /status answers it (the web's
+     *  `pushDetailsDefault` says the same). Default false */
+    detailsDefault?: boolean;
 }
 
 export function notifyRouter(opts: PushOptions = {}) {
@@ -99,7 +102,7 @@ export function notifyRouter(opts: PushOptions = {}) {
 
     push.post('/status', (req, res) => {
         const sub = typeof req.body?.endpoint === 'string' ? getSub(owner(req), req.body.endpoint) : null;
-        res.json({ subscribed: Boolean(sub), details: sub?.details ?? false });
+        res.json({ subscribed: Boolean(sub), details: sub?.details ?? opts.detailsDefault ?? false });
     });
 
     push.post('/unsubscribe', (req, res) => {

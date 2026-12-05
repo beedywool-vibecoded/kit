@@ -3,7 +3,9 @@
 // signed-in account (or another base for a public page with its own push routes, Lock's
 // /k/<token>/push). `about` says what they are for in this app ("New photos, comments and
 // reactions in shared albums."), `detailsHint` what "Show details" adds when on; the other words
-// are kitText's (push*).
+// are kitText's (push*). `detailsDefault`: "Show details" starts on for a device that hasn't
+// subscribed yet (shown so before the first subscribe, and sent with it); the server's answer wins
+// once it knows the device.
 import { computed, onMounted, reactive } from 'vue';
 import { api, post, put } from '../lib/api';
 import { kitApp } from '../lib/kitConfig';
@@ -12,9 +14,18 @@ import Icon from './Icon.vue';
 import SwitchRow from './SwitchRow.vue';
 import { pushNeedsInstall, pushSupported, usePush } from '../lib/push';
 
-const props = defineProps<{ base: string; public?: boolean; about?: string; detailsHint?: string }>();
+const props = defineProps<{
+    base: string;
+    public?: boolean;
+    about?: string;
+    detailsHint?: string;
+    detailsDefault?: boolean;
+}>();
 const app = kitApp();
-const { state, refresh, setOn, setDetails, test } = usePush(props.base, { quiet401: props.public });
+const { state, refresh, setOn, setDetails, test } = usePush(props.base, {
+    quiet401: props.public,
+    detailsDefault: props.detailsDefault,
+});
 onMounted(refresh);
 
 // Linked from the Launcher (lib/launcherLink.ts, launcher docs/notifications.md): this account's

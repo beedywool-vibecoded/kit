@@ -60,6 +60,8 @@ const props = withDefaults(
         pushAbout?: string;
         /** What "Show details" adds when on (PushControl's `detailsHint`). Default: the install's */
         pushDetailsHint?: string;
+        /** "Show details" before this device subscribes (PushControl's `detailsDefault`). Default: the install's */
+        pushDetailsDefault?: boolean;
         /** Side by side in Appearance. Default: the install's `settings.media` */
         media?: boolean;
         /** The app lock card. Default: the install's `lock` */
@@ -85,6 +87,7 @@ const props = withDefaults(
         push: undefined,
         pushAbout: undefined,
         pushDetailsHint: undefined,
+        pushDetailsDefault: undefined,
         media: undefined,
         lock: undefined,
         accessTexts: undefined,
@@ -104,6 +107,7 @@ const auth = computed(() => props.auth ?? cfg.auth ?? true);
 const push = computed(() => (props.push === undefined ? cfg.push : props.push || undefined));
 const pushAbout = computed(() => props.pushAbout ?? cfg.pushAbout);
 const pushDetailsHint = computed(() => props.pushDetailsHint ?? cfg.pushDetailsHint);
+const pushDetailsDefault = computed(() => props.pushDetailsDefault ?? cfg.pushDetailsDefault ?? false);
 const media = computed(() => props.media ?? cfg.media ?? false);
 const lock = computed(() => props.lock ?? cfg.lock ?? false);
 const tokens = computed(() => props.tokens ?? cfg.tokens ?? false);
@@ -225,7 +229,12 @@ const accountSecond = computed(() => lock.value || tokens.value || Boolean(slots
                                 <Icon name="bell" />
                                 <h2>{{ kt('pushTitle') }}</h2>
                             </div>
-                            <PushControl :base="push" :about="pushAbout" :details-hint="pushDetailsHint" />
+                            <PushControl
+                                :base="push"
+                                :about="pushAbout"
+                                :details-hint="pushDetailsHint"
+                                :details-default="pushDetailsDefault"
+                            />
                             <slot name="push" />
                         </section>
                         <section v-if="lock" class="card">
@@ -249,7 +258,12 @@ const accountSecond = computed(() => lock.value || tokens.value || Boolean(slots
                             <Icon name="bell" />
                             <h2>{{ kt('pushTitle') }}</h2>
                         </div>
-                        <PushControl :base="push" :about="pushAbout" :details-hint="pushDetailsHint" />
+                        <PushControl
+                            :base="push"
+                            :about="pushAbout"
+                            :details-hint="pushDetailsHint"
+                            :details-default="pushDetailsDefault"
+                        />
                         <slot name="push" />
                     </section>
                 </div>

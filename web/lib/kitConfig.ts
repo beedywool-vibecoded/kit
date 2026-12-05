@@ -38,6 +38,9 @@ export interface KitSettings {
     pushAbout?: string;
     /** What "Show details" adds when on (PushControl's `detailsHint`); leave out for the kit's words */
     pushDetailsHint?: string;
+    /** "Show details" on for a device that hasn't subscribed yet (PushControl's `detailsDefault`).
+     *  Default false; the server's `notifyRouter({ detailsDefault })` should say the same */
+    pushDetailsDefault?: boolean;
     /** The side by side setting in Appearance (an app with MediaViewer or MediaEditor) */
     media?: boolean;
     /** The seed color in Appearance. Default true; false when the app's colors come from elsewhere

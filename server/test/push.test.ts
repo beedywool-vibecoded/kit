@@ -101,3 +101,28 @@ test("an app's own subscription store takes every read and write (Parcel, Lock)"
         usePushStore(sqlPushStore);
     }
 });
+
+test('detailsDefault: what /status says for a browser not subscribed yet', async () => {
+    const express = (await import('express')).default;
+    const { notifyRouter } = await import('../src/notify/index.ts');
+    const status = async (opts: { detailsDefault?: boolean }) => {
+        const app = express();
+        app.use(express.json());
+        app.use('/push', notifyRouter({ ...opts, ownerOf: () => 'device' }));
+        const server = app.listen(0);
+        await new Promise((r) => server.once('listening', r));
+        try {
+            const { port } = server.address() as { port: number };
+            const r = await fetch(`http://127.0.0.1:${port}/push/status`, {
+                method: 'POST',
+                headers: { 'content-type': 'application/json' },
+                body: JSON.stringify({ endpoint: 'https://fcm.googleapis.com/fcm/send/new' }),
+            });
+            return r.json();
+        } finally {
+            server.close();
+        }
+    };
+    assert.deepEqual(await status({}), { subscribed: false, details: false });
+    assert.deepEqual(await status({ detailsDefault: true }), { subscribed: false, details: true });
+});

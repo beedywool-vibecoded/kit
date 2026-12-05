@@ -54,6 +54,8 @@ const TABS = [
 ];
 const name = ref('Ada Lovelace');
 const city = ref('lyon');
+// Starts empty: the field shows its placeholder until a city is picked
+const destination = ref('');
 const CITIES = [
     { value: 'lyon', label: 'Lyon' },
     { value: 'paris', label: 'Paris', hint: 'Capital' },
@@ -283,7 +285,8 @@ async function ask() {
                     </div>
                     <p class="muted small rule">
                         Filled M3 fields (56 px, label above the value, line under it that turns primary on focus). The
-                        rounded search field is for a page's main input. Counters sit in a tile of the same height.
+                        rounded search field is for a page's main input. A select that starts empty shows a placeholder.
+                        Counters sit in a tile of the same height.
                     </p>
                     <label class="field"
                         ><Icon name="search" /><input placeholder="Search" aria-label="Search"
@@ -291,6 +294,14 @@ async function ask() {
                     <div class="tiles">
                         <label class="tf"><span class="lbl">Name</span><input v-model="name" /></label>
                         <M3Select v-model="city" :options="CITIES" label="City" />
+                    </div>
+                    <div class="tiles">
+                        <M3Select
+                            v-model="destination"
+                            :options="CITIES"
+                            label="Destination"
+                            placeholder="Choose a city"
+                        />
                     </div>
                     <div class="tiles">
                         <div class="step-tile">

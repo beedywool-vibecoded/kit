@@ -8,6 +8,8 @@
 // focusing it would bring the keyboard up over the list.
 // The field's look follows the CSS variables --select-bg (default --sch) and --select-height
 // (default 56 px min), so an app whose text fields sit one step up can match them.
+// `placeholder`: shown in the field, in on-surface-variant, while no option matches the value (a
+// choice that starts empty); the label stays above it as it does above a value (M3).
 import { computed, nextTick, onBeforeUnmount, ref } from 'vue';
 import { kt } from '../lib/kitText';
 import Icon from './Icon.vue';
@@ -28,6 +30,8 @@ const props = defineProps<{
     searchable?: boolean;
     /** A 40 px tonal pill for a toolbar: the label is read out, not shown */
     compact?: boolean;
+    /** Shown while nothing is chosen (the value matches no option) */
+    placeholder?: string;
 }>();
 const query = ref('');
 const search = ref<HTMLInputElement>();
@@ -197,7 +201,7 @@ onBeforeUnmount(hide);
             @keydown="onKey"
         >
             <span v-if="!compact" class="lbl">{{ label }}</span>
-            <span class="val">{{ current?.label ?? '' }}</span>
+            <span class="val" :class="{ ph: !current && placeholder }">{{ current?.label ?? placeholder ?? '' }}</span>
             <Icon name="chevron" :size="20" class="chev" />
         </button>
         <Transition name="menu">
@@ -317,6 +321,9 @@ onBeforeUnmount(hide);
 .val {
     grid-column: 1;
     font-size: 15px;
+}
+.val.ph {
+    color: var(--on-sv);
 }
 .chev {
     grid-column: 2;
