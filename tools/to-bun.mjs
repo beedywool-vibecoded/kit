@@ -136,7 +136,9 @@ export function bunDockerfile(text) {
             return line;
         }
         if (/^\s*#/.test(line))
-            return line.replace(/TypeScript run directly by Node 24/g, 'TypeScript run directly by Bun');
+            return line
+                .replace(/TypeScript run directly by Node 24/g, 'TypeScript run directly by Bun')
+                .replace(/\bon Node 24\b/g, 'on Bun');
         if (!bunStage) {
             if (/\b(npm|npx|node)\b/.test(line) && !/node_modules|--chown=node|node:node|USER node/.test(line))
                 notes.push(`line ${i + 1}: ${line.trim()} (not in a node:24-alpine stage: left as is)`);
@@ -369,13 +371,19 @@ function main(argv) {
         done.push('.vscode/settings.json: the Oxc extension');
     }
 
-    // Dockerfile
-    const dockerfile = join(app, 'Dockerfile');
-    if (existsSync(dockerfile)) {
-        const { text, notes: dn } = bunDockerfile(readFileSync(dockerfile, 'utf8'));
-        writeFileSync(dockerfile, text);
-        done.push('Dockerfile: the node:24-alpine stages on oven/bun');
-        for (const n of dn) notes.push(`Dockerfile ${n}`);
+    // Every Dockerfile (the Launcher's relay has its own in server/)
+    const dockerfiles = [...new Bun.Glob('**/{Dockerfile,Dockerfile.*,*.Dockerfile}').scanSync({ cwd: app })].filter(
+        (f) => !/(^|\/)node_modules\//.test(f)
+    );
+    for (const f of dockerfiles) {
+        const file = join(app, f);
+        const before = readFileSync(file, 'utf8');
+        const { text, notes: dn } = bunDockerfile(before);
+        if (text !== before) {
+            writeFileSync(file, text);
+            done.push(`${f}: the node:24-alpine stages on Bun`);
+        }
+        for (const n of dn) notes.push(`${f} ${n}`);
     }
 
     // GitHub workflows

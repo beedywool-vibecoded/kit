@@ -1,6 +1,7 @@
 // The kit's server: everything an app needs with no optional dependency. Push (./notify) and the
 // connections (./storage) are their own entry points, so an app without them never loads web-push,
 // telegram or undici.
+import './fetch-errors.ts';
 export { defineApp, app, env, msg, type AppConfig, type Messages, type MessageKey } from './config.ts';
 export { fail, isFailure, type Failure } from './fail.ts';
 export { db, dataDir, addColumns, getSetting, setSetting, purgeExpired } from './db.ts';
