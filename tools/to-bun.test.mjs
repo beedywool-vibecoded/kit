@@ -6,6 +6,7 @@ import {
     bunScript,
     bunServerScript,
     bunTestCommand,
+    bunWorkflow,
     eslintExtras,
     eslintIgnores,
 } from './to-bun.mjs';
@@ -150,4 +151,56 @@ export default [...config(), { files: ['server/server.mjs'], rules: { 'no-useles
         eslintExtras("import config from '@beedywool/kit/eslint';\nexport default config({ vueComponents: ['T'] });"),
         /vueComponents/
     );
+});
+
+test('bunWorkflow: setup-node steps become setup-bun, npm commands Bun ones', () => {
+    const before = `jobs:
+  web:
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 24
+          cache: npm
+          cache-dependency-path: |
+              server/package-lock.json
+              web/package-lock.json
+
+      - run: npm ci --no-audit --no-fund
+      # comment about npm
+      - run: npm run build && npm test && npx cap sync android
+      - name: Tag
+        run: test "v$(node -p "require('./web/package.json').version")" = "$GITHUB_REF_NAME"
+`;
+    const { text, notes } = bunWorkflow(before);
+    assert.equal(
+        text,
+        `jobs:
+  web:
+    steps:
+      - uses: actions/checkout@v5
+      - uses: oven-sh/setup-bun@v2
+        with:
+          bun-version-file: package.json
+
+      - run: bun install --frozen-lockfile
+      # comment about npm
+      - run: bun run build && bun run test && bunx cap sync android
+      - name: Tag
+        run: test "v$(bun -p "require('./web/package.json').version")" = "$GITHUB_REF_NAME"
+`
+    );
+    assert.deepEqual(notes, []);
+    const four = bunWorkflow(`            - uses: actions/setup-node@v5
+              with:
+                  node-version: 24
+            - run: node tools/x.mjs`);
+    assert.equal(
+        four.text,
+        `            - uses: oven-sh/setup-bun@v2
+              with:
+                  bun-version-file: package.json
+            - run: node tools/x.mjs`
+    );
+    assert.equal(four.notes.length, 1);
 });

@@ -154,6 +154,54 @@ export function bunDockerfile(text) {
     return { text: out, notes };
 }
 
+/**
+ * A GitHub workflow on Bun: each actions/setup-node step becomes oven-sh/setup-bun (the version
+ * from package.json's packageManager), npm ci / run / test, npx and node -p their Bun forms. What
+ * still names npm, node or a package-lock is reported.
+ */
+export function bunWorkflow(text) {
+    const lines = text.split('\n');
+    const out = [];
+    const notes = [];
+    for (let i = 0; i < lines.length; i++) {
+        const m = /^(\s*)- uses: actions\/setup-node@\S+\s*$/.exec(lines[i]);
+        if (!m) {
+            out.push(lines[i]);
+            continue;
+        }
+        const dash = m[1].length;
+        const keyIndent = ' '.repeat(dash + 2);
+        // The step's own lines: everything indented deeper than its dash
+        const indent = (l) => /^\s*/.exec(l)[0].length;
+        let j = i + 1;
+        while (j < lines.length && (lines[j].trim() === '' || indent(lines[j]) > dash)) j++;
+        // The YAML's own step: what `with:`'s first key is indented by
+        const w = lines.slice(i + 1, j).findIndex((l) => l.trim() === 'with:');
+        const child = w < 0 ? undefined : lines.slice(i + 2 + w, j).find((l) => l.trim());
+        const unit = child ? Math.max(2, indent(child) - dash - 2) : 2;
+        while (j > i + 1 && lines[j - 1].trim() === '') j--;
+        out.push(
+            `${m[1]}- uses: oven-sh/setup-bun@v2`,
+            `${keyIndent}with:`,
+            `${keyIndent}${' '.repeat(unit)}bun-version-file: package.json`
+        );
+        i = j - 1;
+    }
+    const text2 = out
+        .join('\n')
+        .replace(/\bnpm ci\b(?: --no-audit)?(?: --no-fund)?/g, 'bun install --frozen-lockfile')
+        .replace(/\bnpm install\b/g, 'bun install')
+        .replace(/\bnpm test\b/g, 'bun run test')
+        .replace(/\bnpm run\b/g, 'bun run')
+        .replace(/\bnpx\b/g, 'bunx')
+        .replace(/\bnode -p\b/g, 'bun -p');
+    text2.split('\n').forEach((line, k) => {
+        if (/\bnpm\b|\bnode\b(?!_modules)|package-lock/.test(line) && !/^\s*#/.test(line))
+            notes.push(`line ${k + 1}: ${line.trim()}`);
+    });
+    return { text: text2, notes };
+}
+
 /** The ignores an app passed to the kit's ESLint config: `config({ ignores: ['a/**', …] })`. */
 export function eslintIgnores(text) {
     const m = /ignores\s*:\s*\[([^\]]*)\]/.exec(text);
@@ -312,6 +360,20 @@ function main(argv) {
         done.push('Dockerfile: the node:24-alpine stages on oven/bun');
         for (const n of dn) notes.push(`Dockerfile ${n}`);
     }
+
+    // GitHub workflows
+    const wfDir = join(app, '.github/workflows');
+    if (existsSync(wfDir))
+        for (const f of new Bun.Glob('*.{yml,yaml}').scanSync({ cwd: wfDir })) {
+            const file = join(wfDir, f);
+            const before = readFileSync(file, 'utf8');
+            const { text, notes: wn } = bunWorkflow(before);
+            if (text !== before) {
+                writeFileSync(file, text);
+                done.push(`.github/workflows/${f}: setup-bun, bun commands`);
+            }
+            for (const n of wn) notes.push(`.github/workflows/${f} ${n}`);
+        }
 
     // The servers' own Node assumptions
     for (const d of ['server/src', 'server']) {
