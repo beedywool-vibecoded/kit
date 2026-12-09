@@ -272,7 +272,7 @@ and jitters).
 - **Sideways rows** (button groups, tabs, `[data-hscroll]`): no scrollbar; the hidden side fades
   over 32 px (`data-fade="l"`, `"r"`, `"l r"`, kept up to date by `lib/hscroll.ts`).
 - **Scrollbars**: thin and in the theme colors with a mouse only (`@media (hover: hover) and
-(pointer: fine)` in `styles.css`). Never style a scrollbar for touch screens: any
+  (pointer: fine)` in `styles.css`). Never style a scrollbar for touch screens: any
   `scrollbar-width`, `scrollbar-color` or `::-webkit-scrollbar` rule turns Chrome's overlay
   scrollbar on Android (shown while scrolling, then gone) into a permanent bar down the side of
   pages and dialogs. On touch screens a popup keeps a visible scrollbar (accessibility), its track

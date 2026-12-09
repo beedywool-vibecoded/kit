@@ -4,8 +4,11 @@ The shared look and pieces of the beedywool apps (Vue 3 + Vite PWAs with an Expr
 components, lib modules, styles, fonts, the service worker engine, the server's parts (sign-in,
 headers, push, storage connections, media), the lint and format configs and the tools. The web part
 ships as **source** (each app's Vite compiles the `.vue` and `.ts` files); the server part ships as
-built JavaScript with types (`dist/server`, built by `npm pack`), because Node won't strip types
-inside `node_modules`.
+built JavaScript with types (`dist/server`, built by `bun pm pack`), because Node won't strip types
+inside `node_modules` (apps still on Node keep working with it).
+
+Bun installs, runs and tests the kit and the apps; oxlint lints, oxfmt formats, TypeScript 7 checks
+the server.
 
 The rules every piece follows are in [docs/design.md](docs/design.md). Working on the kit, or
 adopting it in an app: [CLAUDE.md](CLAUDE.md).
@@ -22,8 +25,8 @@ adopting it in an app: [CLAUDE.md](CLAUDE.md).
 | `web/public/sw-kit.js`      | The service worker engine; the app's `public/sw.js` only holds its settings                     |
 | `web/vite.js`               | The Vite plugin: serves and emits `/sw-kit.js`, keeps the kit out of dependency pre-bundling    |
 | `server/src/`               | The server's parts, TypeScript; shipped built as `dist/server`                                  |
-| `config/`                   | The ESLint and Prettier configs every app uses                                                  |
-| `tools/node-test-hooks.mjs` | Lets an app's node tests load the kit's lib modules from `node_modules`                         |
+| `config/`                   | oxlint and oxfmt configs every app uses (ESLint and Prettier ones for apps not on Bun yet)      |
+| `tools/node-test-hooks.mjs` | For apps still on Node: lets their node tests load the kit's lib modules from `node_modules`    |
 | `tools/build-icons.sh`      | Builds the app's icon font subset from the kit's names and the app's                            |
 | `tools/jumpscan.mjs`…       | Jump scan and alignment check engines (the app keeps `tools/scan.config.mjs`), badge, glyph     |
 | `tools/readme-assets.py`    | README banner, sections and screenshots from the app's `tools/readme-assets.json` (Go apps too) |
@@ -95,9 +98,9 @@ to `web/package.json` and run it after adding an icon. Icons chosen as data (Rou
 every glyph its device draws) go in the subset too: pass their ligatures in `ICON_NAMES` (comma or
 space separated), shown with `<Icon :symbol="…" />`.
 
-Node won't strip types inside `node_modules`, so an app's node test that loads a kit lib module
-(directly, or through the app's own code) runs with the kit's hook:
-`"test": "node --import @beedywool/kit/tools/node-test-hooks.mjs --test 'src/**/*.test.ts'"`.
+An app's tests run with Bun, which loads the kit's TypeScript from `node_modules` as it is:
+`"test": "bun test --parallel ./src"`. (An app still on Node needs the kit's hook:
+`node --import @beedywool/kit/tools/node-test-hooks.mjs --test 'src/**/*.test.ts'`.)
 
 ### Settings page
 
@@ -164,9 +167,10 @@ headers); `auth.sessionExtras(req, user)` adds the app's fields to `/api/session
 
 ### Lint and format
 
-`eslint.config.mjs`: `import config from '@beedywool/kit/eslint'; export default config();`
-(`config({ ignores: [...] })` for what the app vendors). `.prettierrc.json`: `"@beedywool/kit/prettier"`.
-`.prettierignore` stays a file of the app's own (Prettier can't share it).
+`.oxlintrc.json`: `{ "extends": ["./node_modules/@beedywool/kit/config/oxlint.json"] }`, plus
+`"ignorePatterns"` for what the app vendors. `oxfmt.config.ts`:
+`export { default } from '@beedywool/kit/oxfmt' with { type: 'json' };` (or spread it and add to its
+`ignorePatterns`). `tools/to-bun.mjs` writes both when it moves an app.
 
 ## Releases
 
@@ -175,13 +179,13 @@ attaches the tarball apps depend on. Then, on this machine, one command updates 
 `tools/apps.json`, one at a time:
 
 ```sh
-node tools/rollout.mjs --dry-run --panel   # shows what it would do
-node tools/rollout.mjs --panel             # latest release; or give a version: node tools/rollout.mjs 0.2.1
-node tools/rollout.mjs --only verse,press  # some apps; --skip a,b leaves some out; --no-push commits only
+bun tools/rollout.mjs --dry-run --panel   # shows what it would do
+bun tools/rollout.mjs --panel             # latest release; or give a version: bun tools/rollout.mjs 0.2.1
+bun tools/rollout.mjs --only verse,press  # some apps; --skip a,b leaves some out; --no-push commits only
 ```
 
 For each app: refuse a dirty tree or a branch other than its own, pull, point every listed
-`package.json` at the release, `npm install`, run its checks (root format and lint, web build and
+`package.json` at the release, `bun install` (`npm install` where a package has no `bun.lock` yet), run its checks (root format and lint, web build and
 tests, server check and tests with a temporary `DATA_DIR`; each under
 `systemd-run --user --scope -p MemoryMax=3G`), then commit "Kit <version>" and push. An app whose
 checks fail is reset to where it was. If an app's `server/data` changes, the rollout stops.
@@ -192,14 +196,15 @@ table (app, old, new, result, reason), also written to `rollout-logs/`.
 ## Commands
 
 ```sh
-npm install                 # the kit's lint and format tools
-npm test                    # node:test, web/lib and server/test
-npm run check               # the server's types
-npm run build               # dist/server (npm pack runs it)
-npm run format:check && npm run lint
-cd demo && npm install && npm run dev      # the demo on :5173
-cd demo && npm run build                   # vue-tsc, then vite build
+bun install                 # the kit's lint and format tools
+bun run test                # bun test, in parallel: web/lib, server/test and tools
+bun run check               # the server's types (TypeScript 7)
+bun run build               # dist/server (bun pm pack runs it)
+bun run format:check && bun run lint
+cd demo && bun run kit && bun run dev      # the demo on :5173
+cd demo && bun run build                   # vue-tsc, then vite build
+bun tools/to-bun.mjs ../app                # move an app to Bun (CLAUDE.md)
 ```
 
-The demo installs the kit as a packed copy (`install-links`), exactly as an app sees it. After a kit
-change: `rm -rf node_modules/@beedywool/kit && npm install` in `demo/`.
+The demo installs the kit from the tarball `bun pm pack` makes (`bun run kit` packs and installs
+it), exactly as an app sees it: only the `files` of `package.json`. Run it again after a kit change.

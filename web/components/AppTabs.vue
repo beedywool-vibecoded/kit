@@ -56,8 +56,7 @@ watch(tab, () => void nextTick(() => reveal(true)));
             <span class="row1"
                 ><Icon :name="t.icon" :size="20" :filled="tab === t.id" />
                 <template v-if="compact && t.short"
-                    ><span class="lbl full">{{ t.label }}</span
-                    ><span class="lbl short">{{ t.short }}</span></template
+                    ><span class="lbl full">{{ t.label }}</span><span class="lbl short">{{ t.short }}</span></template
                 ><span v-else class="lbl">{{ t.label }}</span
                 ><span v-if="t.badge" class="count">{{ t.badge }}</span></span
             >

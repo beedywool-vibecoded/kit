@@ -4,13 +4,16 @@ import { dirname, join, resolve } from 'node:path';
 import { test } from 'node:test';
 import { fileURLToPath } from 'node:url';
 import {
+    checkFor,
     kitUrl,
     kitVersionsOf,
+    managerOf,
     normalizeVersion,
     parseApps,
     parseArgs,
     rewriteKitUrl,
     selectApps,
+    setVersion,
 } from './rollout.mjs';
 
 const root = resolve(dirname(fileURLToPath(import.meta.url)), '..');
@@ -108,4 +111,25 @@ test('parseArgs and selectApps', () => {
         ['a', 'b']
     );
     assert.throws(() => selectApps(list, { only: ['zz'], skip: [] }), /No app named zz/);
+});
+
+test('managerOf: Bun once a folder has a bun.lock, npm until then', () => {
+    assert.deepEqual(managerOf(true), { name: 'bun', install: 'bun install', lockfile: 'bun.lock' });
+    assert.equal(managerOf(false).name, 'npm');
+    assert.equal(managerOf(false).lockfile, 'package-lock.json');
+});
+
+test('checkFor runs the package scripts with Bun in a Bun folder, and leaves npm folders alone', () => {
+    assert.equal(checkFor('npm run build', 'bun'), 'bun run build');
+    assert.equal(checkFor('npm test', 'bun'), 'bun run test');
+    assert.equal(checkFor('npm run format:check', 'bun'), 'bun run format:check');
+    assert.equal(checkFor('npm test', 'npm'), 'npm test');
+    assert.equal(checkFor('go test ./...', 'bun'), 'go test ./...');
+    assert.equal(checkFor('npm testing', 'bun'), 'npm testing');
+});
+
+test('setVersion changes the version line and nothing else', () => {
+    const text = '{\n    "name": "web",\n    "version": "0.4.1",\n    "dependencies": { "x": "1.0.0" }\n}\n';
+    assert.equal(setVersion(text, '0.4.2'), text.replace('0.4.1', '0.4.2'));
+    assert.throws(() => setVersion('{}', '1.0.0'), /no "version"/);
 });

@@ -127,7 +127,7 @@ const props = withDefaults(
         sync: null,
     }
 );
-const syncState = <T,>(key: string, get: () => T | undefined, set: (v: T | undefined) => void) =>
+const syncState = <T>(key: string, get: () => T | undefined, set: (v: T | undefined) => void) =>
     props.sync?.state(key, get, set);
 const emit = defineEmits<{ more: []; page: [d: 1 | -1] }>();
 const slots = useSlots();

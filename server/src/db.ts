@@ -53,7 +53,8 @@ export function addColumns(table: string, defs: Record<string, string>) {
 /** Per-account settings: key "sub:name". */
 export function getSetting<T>(key: string, def: T, owner: string): T {
     const row = db.prepare('SELECT value FROM settings WHERE key = ?').get(`${owner}:${key}`) as
-        { value: string } | undefined;
+        | { value: string }
+        | undefined;
     return row ? (JSON.parse(row.value) as T) : def;
 }
 

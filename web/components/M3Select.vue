@@ -170,8 +170,7 @@ function onKey(e: KeyboardEvent) {
         e.stopPropagation();
         return hide();
     } else if (e.key === 'Tab') return hide();
-    else if (props.searchable)
-        return; // letters go into the search field
+    else if (props.searchable) return; // letters go into the search field
     else if (e.key.length === 1) {
         const i = props.options.findIndex(
             (o, j) => j > active.value && o.label.toLowerCase().startsWith(e.key.toLowerCase())

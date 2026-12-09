@@ -4,13 +4,14 @@
     "private": true,
     "type": "module",
     "scripts": {
+        "kit": "cd .. && bun pm pack --quiet --filename demo/kit.tgz >/dev/null && cd demo && rm -rf node_modules/@beedywool/kit && bun install --force",
         "dev": "vite",
         "build": "vue-tsc --noEmit && vite build",
         "preview": "vite preview",
         "icons": "sh node_modules/@beedywool/kit/tools/build-icons.sh"
     },
     "dependencies": {
-        "@beedywool/kit": "file:..",
+        "@beedywool/kit": "file:./kit.tgz",
         "vue": "^3.5.44",
         "vue-router": "^4.6.4"
     },
@@ -19,7 +20,7 @@
         "@vitejs/plugin-vue": "^6.0.10",
         "@vue/tsconfig": "^0.8.1",
         "typescript": "~5.9",
-        "vite": "^7.3.7",
+        "vite": "^8.4.2",
         "vue-tsc": "^3.3.13"
     }
 }

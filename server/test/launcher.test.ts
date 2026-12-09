@@ -20,6 +20,11 @@ before(async () => {
 after(() => t.close());
 
 const KEY = 'k'.repeat(32);
+/** notifyUser doesn't wait for its sends: until they happened (2 s at most), not a fixed pause that
+ *  a busy machine (tests in parallel) can outrun. */
+async function until(done: () => boolean) {
+    for (let i = 0; i < 100 && !done(); i++) await new Promise((r) => setTimeout(r, 20));
+}
 
 test('a linked account is notified through its Launcher, not its browsers', async () => {
     const { cookie } = await t.signIn('admin');
@@ -43,6 +48,7 @@ test('a linked account is notified through its Launcher, not its browsers', asyn
 
     const { notifyUser } = await import('../src/notify/send.ts');
     const before = pushed.length;
+    let sent = relayed.length;
     notifyUser('sub-admin-0001', {
         tag: 't',
         url: '/items',
@@ -50,7 +56,7 @@ test('a linked account is notified through its Launcher, not its browsers', asyn
         body: 'To the list',
         neutral: 'Something changed',
     });
-    await new Promise((r) => setTimeout(r, 50));
+    await until(() => relayed.length > sent);
     assert.equal(pushed.length, before, 'no direct push while linked');
     const last = relayed.at(-1)!;
     assert.equal(last.url, 'https://launcher.example.com/api/relay');
@@ -59,6 +65,7 @@ test('a linked account is notified through its Launcher, not its browsers', asyn
 
     // Show details: the real title and text
     await t.api(cookie, '/push/launcher', { method: 'PUT', body: JSON.stringify({ details: true }) });
+    sent = relayed.length;
     notifyUser('sub-admin-0001', {
         tag: 't',
         url: '/items',
@@ -66,24 +73,27 @@ test('a linked account is notified through its Launcher, not its browsers', asyn
         body: 'To the list',
         neutral: 'Something changed',
     });
-    await new Promise((r) => setTimeout(r, 50));
+    await until(() => relayed.length > sent);
     assert.deepEqual([relayed.at(-1)!.payload.title, relayed.at(-1)!.payload.body], ['Milk added', 'To the list']);
 
     // The Launcher can't be reached: the browsers get this one all the same
     relayStatus = 0;
     const pushedBefore = pushed.length;
     notifyUser('sub-admin-0001', { tag: 't', url: '/', title: 'x', body: 'y', neutral: 'z' });
-    await new Promise((r) => setTimeout(r, 50));
+    await until(() => pushed.length > pushedBefore);
     assert.equal(pushed.length, pushedBefore + 1, 'a notice the Launcher did not take goes to the browsers');
     relayStatus = 202;
 
     // Unlinked in the Launcher: 410 forgets the key, the browsers get the next one
     relayStatus = 410;
+    sent = relayed.length;
     notifyUser('sub-admin-0001', { tag: 't', url: '/', title: 'x', body: 'y', neutral: 'z' });
-    await new Promise((r) => setTimeout(r, 50));
+    await until(() => relayed.length > sent);
+    await new Promise((r) => setTimeout(r, 20));
     relayStatus = 202;
     assert.equal(((await (await t.api(cookie, '/push/launcher')).json()) as { linked: boolean }).linked, false);
+    const pushedLinked = pushed.length;
     notifyUser('sub-admin-0001', { tag: 't', url: '/', title: 'x', body: 'y', neutral: 'z' });
-    await new Promise((r) => setTimeout(r, 50));
+    await until(() => pushed.length > pushedLinked);
     assert.equal(pushed.at(-1), 'https://fcm.googleapis.com/fcm/send/l1');
 });

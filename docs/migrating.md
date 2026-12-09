@@ -53,10 +53,10 @@ variables, `kitText`, `createServer` options and hooks; the table is in CLAUDE.m
 ## Lessons from the apps already moved
 
 - `sw.js` must not declare `const APP` (or any name the kit's engine declares): the worker fails to load.
-- The kit's ESLint config is stricter than old copies: fix what it finds in the app's own code.
+- The kit's lint config (oxlint) is stricter than old copies: fix what it finds in the app's own code.
   Errors with `cause` need the ES2022 lib in `web/tsconfig.json`.
-- Web node tests that import kit TypeScript use `tools/node-test-hooks.mjs` (Node won't strip
-  types under `node_modules`).
+- Tests run with Bun (`bun test --parallel`), which loads kit TypeScript from `node_modules` as it
+  is. (An app still on Node uses `tools/node-test-hooks.mjs`; `tools/to-bun.mjs` moves it to Bun.)
 - Old server tests could write into `server/data` (it happened in Verse and Lock). `server/src/app.ts`
   must not open the database or read the environment at import; the migration runs from
   `index.ts`. A `server/test/setup.ts` sets a temp `DATA_DIR` before anything imports the app.
@@ -120,8 +120,8 @@ Steps:
 
 ## Verify before committing
 
-- Root: `npm run format:check` and `npm run lint` clean.
-- Web: `npm run build` and `npm test`. Server: `npm run check` and `npm test`.
+- Root: `bun run format:check` and `bun run lint` clean.
+- Web: `bun run build` and `bun run test`. Server: `bun run check` and `bun run test`.
 - `docker build` succeeds with no git and no token (if the app has a Dockerfile).
 - Run the app (server with `AUTH=none`, or as its README says) and screenshot its main pages at
   360 and 1200 px, light, BEFORE (a worktree of the old HEAD) and AFTER, into

@@ -14,7 +14,7 @@ through an extension point instead:
 | Need                                | Extension point                                                                                                            |
 | ----------------------------------- | -------------------------------------------------------------------------------------------------------------------------- |
 | The app's name, wordmark, id, mark  | `app.use(kit, { app, mark })` (`lib/kitConfig.ts`)                                                                         |
-| Icons                               | `web/src/icons.ts` (`ICONS` + `IconRegistry`), `npm run icons`; remap a kit name there                                     |
+| Icons                               | `web/src/icons.ts` (`ICONS` + `IconRegistry`), `bun run icons`; remap a kit name there                                     |
 | Another language, other wording     | `text` at install or `setKitText()` (`lib/kitText.ts`): every word of the kit, nowhere else                                |
 | Theme storage key, default seed     | `theme` at install (`lib/theme.ts`, `ThemeConfig`)                                                                         |
 | Notifications to the Launcher       | Opt-in: `theme.launcher: { notifications, relay }` and `launcherLink`; leave out when the app has none                     |
@@ -42,10 +42,11 @@ files, under a name that doesn't shadow a kit file.
   app's id is read when used, not at import (`configureKit` runs at install).
 - **Imports are relative** inside the kit (`./Icon.vue`, `../lib/motion`), never `@/…`. Lib files
   imported by a node test use `.ts` extensions (`./kitText.ts`); their tests import only node and
-  type-only Vue, so `npm test` runs without Vue installed.
+  type-only Vue, so `bun run test` runs without Vue installed.
 - **Web is source, server is built**: no build step for `web/` (`web/vite.js` is plain JavaScript:
   Node loads Vite's config and won't strip types inside `node_modules`). `server/src` is erasable
-  TypeScript with `.ts` imports, built to `dist/server` (JS + `.d.ts`) by `npm pack`; never commit
+  TypeScript with `.ts` imports, built to `dist/server` (JS + `.d.ts`) by `bun pm pack` (TypeScript
+  7, the native compiler); never commit
   `dist/`. Nothing in `server/src` touches the database or the environment at import: modules read
   `app()` (`defineApp`) when used. Push, storage and media are their own entry points, so an app
   without them never loads web-push, telegram or undici.
@@ -56,13 +57,18 @@ files, under a name that doesn't shadow a kit file.
 - **Icons**: the kit's names are `BASE_ICONS` in `lib/icons.ts`, one `name: 'ligature',` per line
   (the build script greps that shape). No icon drawn in code; SVG entries only for brand marks.
 - Mobile first: check 360 px, the phone bottom bar (≤ 760 px), the rail, one column under 900 px.
-- Code style: the template's. Prettier formats (4 spaces, single quotes, semicolons, 120 columns),
-  ESLint checks; English comments saying why. No `any`.
+- Code style: the template's. oxfmt formats (4 spaces, single quotes, semicolons, 120 columns:
+  `config/oxfmt.json`, what Prettier did), oxlint checks (`config/oxlint.json`, the rules ESLint
+  had); English comments saying why. No `any`.
+- **Bun** installs, runs the scripts and the tests (`bun test`, files in parallel, each in its own
+  global scope). Apps still on npm keep working with a new kit until they move
+  (`tools/to-bun.mjs`): `config/eslint.mjs`, `config/prettier.json` and `tools/node-test-hooks.mjs`
+  stay for them, and `tools/rollout.mjs` installs each package with the manager of its lockfile.
 - `demo/` shows every component: add a new one to its Components (or Media) page. Before a commit:
 
 ```sh
-npm run check && npm test && npm run format:check && npm run lint
-cd demo && rm -rf node_modules/@beedywool/kit && npm install && npm run build
+bun run check && bun run test && bun run format:check && bun run lint
+cd demo && bun run kit && bun run build     # the demo installs the kit as packed (its `files` only)
 ```
 
 Heavy commands (vue-tsc, vite build, a dev server) one at a time, under
@@ -76,23 +82,38 @@ it), taken from the running demo at 360 px and ≈ 1200 px, light and dark, numb
 ## Releases
 
 The version in `package.json` is the release: bump it, commit, tag `v<version>` and push the tag.
-`.github/workflows/release.yml` runs the checks, `npm pack` and attaches the tarball to the release;
+`.github/workflows/release.yml` runs the checks, `bun pm pack` and attaches the tarball to the release;
 apps depend on that tarball's URL. A change that needs an app to pass something new says so in the
 commit message.
 
 Then bring every app onto it, one at a time, from this machine:
 
 ```sh
-node tools/rollout.mjs --dry-run --panel   # what it would do
-node tools/rollout.mjs --panel             # the latest release (or: node tools/rollout.mjs 0.2.1)
+bun tools/rollout.mjs --dry-run --panel   # what it would do
+bun tools/rollout.mjs --panel             # the latest release (or: bun tools/rollout.mjs 0.2.1)
 ```
 
 `tools/apps.json` lists the apps (path, repo, branch, the folders whose `package.json` carries the
 kit, the checks). Per app it refuses a dirty tree or another branch, pulls, rewrites the kit URL,
-runs `npm install` and the checks (each under the 3 GB cap, server tests with a temporary
+runs `bun install` (`npm install` in an app not on Bun yet) and the checks (each under the 3 GB cap, server tests with a temporary
 `DATA_DIR`), commits "Kit <version>" and pushes; a failing app is reset and the reason recorded. A
 changed `server/data` stops the whole rollout (a copy is in `~/.cache/kit-rollout/data-backup/`).
 `--panel` then tags a new vps-admin-client version and pins it in VPS-Admin (`web/panel.pin`):
 never tag or release VPS-Admin itself, that updates the owner's servers. `--only a,b`, `--skip a,b`,
 `--no-push`. The summary goes to `rollout-logs/` (ignored). A new app goes into `tools/apps.json`.
 A failure that comes from the kit is fixed here: patch release, then run it again.
+
+### Moving an app to Bun
+
+```sh
+bun tools/to-bun.mjs ../stash             # rewrites the app for this kit version; commits nothing
+```
+
+It installs the app as it is with Bun (`bun.lock` from `package-lock.json`, the same versions),
+rewrites the scripts (`bun test --parallel`, `bun --watch`, oxlint, oxfmt), the dependencies (Vite 8,
+TypeScript 7 in `server/`; `web/` keeps 5.9 for vue-tsc), the configs (`.oxlintrc.json`,
+`oxfmt.config.ts`), the editor settings, the docs' commands and the Dockerfile's `node:24-alpine`
+stages (`oven/bun:1.4-alpine`), reformats, proves with `tools/format-proof.mjs` that the reformat
+changed only the layout (Vue's render functions, the transpiled scripts, the styles: the same), then
+runs the checks. What it can't decide is listed under "Needs a hand": another Node image in the
+Dockerfile, a `process.execPath` child (it is Bun now), extra ESLint rules, the docs' wording.

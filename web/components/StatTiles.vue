@@ -56,9 +56,7 @@ withDefaults(defineProps<{ title: string; icon: IconName; tiles: Tile[] | null; 
             </div>
             <dl class="tiles-grid" :class="{ fixed: cols }" :style="cols ? { '--cols': cols } : undefined">
                 <div v-for="t in tiles ?? []" :key="t.label" class="tile" :class="{ hero: t.hero }">
-                    <dt>
-                        <Icon :name="t.icon" :size="18" /><span class="ellipsis">{{ t.label }}</span>
-                    </dt>
+                    <dt><Icon :name="t.icon" :size="18" /><span class="ellipsis">{{ t.label }}</span></dt>
                     <dd>
                         <span class="v">{{ t.value }}</span>
                         <span class="muted small hint">{{ t.hint }}</span>

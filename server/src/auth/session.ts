@@ -105,7 +105,8 @@ export function currentUser(req: IncomingMessage): User | null {
     const token = readCookie(req);
     if (!token) return null;
     const row = db.prepare('SELECT expires, user_sub FROM sessions WHERE token = ?').get(token) as
-        { expires: number; user_sub: string } | undefined;
+        | { expires: number; user_sub: string }
+        | undefined;
     if (!row || row.expires <= Date.now()) return null;
     const u = userBySub(row.user_sub);
     if (!u) return null;
@@ -136,7 +137,8 @@ export function sessionMark(req: IncomingMessage): string | null {
     const token = readCookie(req);
     if (!token) return null;
     const row = db.prepare('SELECT created FROM sessions WHERE token = ?').get(token) as
-        { created: number } | undefined;
+        | { created: number }
+        | undefined;
     return row ? String(row.created) : null;
 }
 

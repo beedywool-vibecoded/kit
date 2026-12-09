@@ -50,7 +50,8 @@ export interface DriveAccount {
 export function driveAccount(owner: string): DriveAccount | null {
     tables();
     const r = db.prepare('SELECT email, name, connected, broken FROM storage_drive WHERE owner = ?').get(owner) as
-        (Omit<DriveAccount, 'broken'> & { broken: number }) | undefined;
+        | (Omit<DriveAccount, 'broken'> & { broken: number })
+        | undefined;
     return r ? { ...r, broken: Boolean(r.broken) } : null;
 }
 
@@ -127,7 +128,8 @@ export async function connectDrive(owner: string, code: string, redirect: string
 export async function disconnectDrive(owner: string) {
     tables();
     const row = db.prepare('SELECT refresh FROM storage_drive WHERE owner = ?').get(owner) as
-        { refresh: string } | undefined;
+        | { refresh: string }
+        | undefined;
     const refresh = unsealText(`drive:${owner}`, row?.refresh);
     if (refresh) await oauthPost('/revoke', { token: refresh }).catch(() => undefined);
     tokens.delete(owner);
@@ -140,7 +142,8 @@ async function accessToken(owner: string): Promise<string> {
     if (t && t.expires > Date.now()) return t.token;
     tables();
     const row = db.prepare('SELECT refresh, broken FROM storage_drive WHERE owner = ?').get(owner) as
-        { refresh: string; broken: number } | undefined;
+        | { refresh: string; broken: number }
+        | undefined;
     const refresh = unsealText(`drive:${owner}`, row?.refresh);
     if (!row || !refresh)
         throw fail(409, 'Google Drive is not connected: connect it in Settings.', 'drive_not_connected');
@@ -262,7 +265,8 @@ async function folderIn(owner: string, name: string, parent: string | null): Pro
 /** The app's folder ("Verse" at the root of My Drive), remembered once found. */
 export async function driveRoot(owner: string): Promise<string> {
     const row = db.prepare('SELECT folder FROM storage_drive WHERE owner = ?').get(owner) as
-        { folder: string | null } | undefined;
+        | { folder: string | null }
+        | undefined;
     if (row?.folder) return row.folder;
     const id = await folderIn(owner, app().appName, null);
     db.prepare('UPDATE storage_drive SET folder = ? WHERE owner = ?').run(id, owner);

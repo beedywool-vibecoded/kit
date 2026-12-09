@@ -1,13 +1,14 @@
 #!/usr/bin/env node
 // One command after a kit release: brings every app in tools/apps.json onto that release, one app
 // at a time. For each app: refuse a dirty tree or another branch, pull, point every listed
-// package.json at the release tarball, npm install (lockfiles), run the app's checks (each under a
+// package.json at the release tarball, install (lockfiles: bun install where the package has a
+// bun.lock, npm install otherwise, so apps move to Bun one at a time), run the app's checks (each under a
 // 3 GB memory cap, server tests with a temporary DATA_DIR), check server/data is unchanged, then
 // commit "Kit <version>" and push. A failing app is reset to where it was and the reason recorded;
 // a changed server/data stops the whole rollout.
 //
-//   node tools/rollout.mjs                    latest GitHub release of the kit
-//   node tools/rollout.mjs 0.2.1              that version
+//   bun tools/rollout.mjs                     latest GitHub release of the kit
+//   bun tools/rollout.mjs 0.2.1               that version
 //   --only a,b  --skip a,b                    app names from tools/apps.json
 //   --dry-run                                 show what it would do, change nothing
 //   --no-push                                 commit, don't push (and no panel step)
@@ -47,6 +48,31 @@ export function kitVersionsOf(text, repo = 'beedywool-vibecoded/kit') {
 export function rewriteKitUrl(text, version, repo = 'beedywool-vibecoded/kit') {
     const from = kitVersionsOf(text, repo);
     return { text: text.replace(urlPattern(repo), kitUrl(version, repo)), from, count: from.length };
+}
+
+/** The package manager of one package folder: Bun once it has a bun.lock, npm until then. */
+export function managerOf(hasBunLock) {
+    return hasBunLock
+        ? { name: 'bun', install: 'bun install', lockfile: 'bun.lock' }
+        : { name: 'npm', install: 'npm install --no-audit --no-fund', lockfile: 'package-lock.json' };
+}
+
+/**
+ * A check from apps.json, run by the folder's package manager: apps.json keeps writing `npm run x`
+ * and `npm test`, a Bun package runs `bun run x` and `bun run test` (`bun test` would be Bun's own
+ * runner, not the package's script). Anything else is left as it is.
+ */
+export function checkFor(run, managerName) {
+    if (managerName !== 'bun') return run;
+    return run.replace(/^npm run /, 'bun run ').replace(/^npm test\b/, 'bun run test');
+}
+
+/** A package.json text with its own "version" set; the rest is left byte for byte. */
+export function setVersion(text, version) {
+    let done = false;
+    const out = text.replace(/^(\s*"version"\s*:\s*")[^"]*(")/m, (_, a, b) => ((done = true), a + version + b));
+    if (!done) throw new Error('package.json has no "version"');
+    return out;
 }
 
 /** "v0.2.1" or "0.2.1" → "0.2.1"; anything else throws. */
@@ -246,9 +272,13 @@ function readPackages(app, repo) {
     return app.packages.map((dir) => {
         const file = join(app.path, dir, 'package.json');
         const text = existsSync(file) ? readFileSync(file, 'utf8') : null;
-        return { dir, file, text, versions: text ? kitVersionsOf(text, repo) : [] };
+        const pm = managerOf(existsSync(join(app.path, dir, 'bun.lock')));
+        return { dir, file, text, pm, versions: text ? kitVersionsOf(text, repo) : [] };
     });
 }
+
+/** The package manager of the folder a check runs in (one not listed in packages: its own lockfile). */
+const managerIn = (pkgs, dir) => pkgs.find((p) => p.dir === dir)?.pm.name ?? 'npm';
 
 const versionLabel = (pkgs) => [...new Set(pkgs.flatMap((p) => p.versions))].join('/') || '-';
 
@@ -268,8 +298,8 @@ function rollApp(app, version, cfg, opts) {
             return { ...row, result: 'would skip', reason: 'already on it (as of the local checkout)' };
         log(`    would: git pull --ff-only origin ${app.branch}`);
         for (const p of pkgs) log(`    would: ${join(p.dir, 'package.json')} ${p.versions.join(', ')} -> ${version}`);
-        for (const p of pkgs) log(`    would: (${p.dir}) npm install`);
-        for (const c of app.checks) log(`    would: (${c.dir}) ${c.run}`);
+        for (const p of pkgs) log(`    would: (${p.dir}) ${p.pm.install}`);
+        for (const c of app.checks) log(`    would: (${c.dir}) ${checkFor(c.run, managerIn(pkgs, c.dir))}`);
         log(`    would: commit "Kit ${version}"${opts.push ? `, push origin ${app.branch}` : ''}`);
         return { ...row, result: 'would update', reason: '' };
     }
@@ -302,21 +332,21 @@ function rollApp(app, version, cfg, opts) {
 
     const restore = (reason) => {
         git(app.path, 'reset', '--hard', before);
-        for (const p of pkgs) heavy('npm install --no-audit --no-fund', join(app.path, p.dir));
+        for (const p of pkgs) heavy(p.pm.install, join(app.path, p.dir));
         return { ...row, result: 'failed', reason };
     };
 
     try {
         for (const p of pkgs) writeFileSync(p.file, rewriteKitUrl(p.text, version, cfg.kitRepo).text);
         for (const p of pkgs) {
-            if (!heavy('npm install --no-audit --no-fund', join(app.path, p.dir)).ok)
-                return restore(`npm install failed in ${p.dir}`);
+            if (!heavy(p.pm.install, join(app.path, p.dir)).ok)
+                return restore(`${p.pm.name} install failed in ${p.dir}`);
         }
         const tmpRoot = mkdtempSync(join(tmpdir(), `kit-rollout-${app.name}-`));
         try {
             for (const c of app.checks) {
                 const env = c.dir === 'server' ? { DATA_DIR: mkdtempSync(join(tmpRoot, 'data-')) } : {};
-                const r = heavy(c.run, join(app.path, c.dir), env);
+                const r = heavy(checkFor(c.run, managerIn(pkgs, c.dir)), join(app.path, c.dir), env);
                 checkData(`${c.dir}: ${c.run}`);
                 if (!r.ok) return restore(`${c.dir}: ${c.run} failed`);
             }
@@ -325,7 +355,7 @@ function rollApp(app, version, cfg, opts) {
         }
         checkData('the checks');
 
-        const files = pkgs.flatMap((p) => [join(p.dir, 'package.json'), join(p.dir, 'package-lock.json')]);
+        const files = pkgs.flatMap((p) => [join(p.dir, 'package.json'), join(p.dir, p.pm.lockfile)]);
         const changed = files.filter((f) => existsSync(join(app.path, f)));
         git(app.path, 'add', '--', ...changed);
         // Staged and nothing else: the checks must not have changed a tracked file
@@ -394,9 +424,22 @@ function rollPanel(client, version, cfg, opts) {
     if (!opts.push) return { ...row, result: 'skipped', reason: '--no-push: the tag must be on GitHub' };
 
     if (!exact.ok) {
-        const v = sh('npm', ['version', tag.slice(1), '--no-git-tag-version'], join(client.path, 'web'));
-        if (!v.ok) return { ...row, result: 'failed', reason: `npm version failed: ${v.out.trim()}` };
-        git(client.path, 'add', 'web/package.json', 'web/package-lock.json');
+        const clientWeb = join(client.path, 'web');
+        const pm = managerOf(existsSync(join(clientWeb, 'bun.lock')));
+        // Bun: the version line alone (bun pm version would rewrite the whole file at 2 spaces);
+        // bun.lock doesn't record the package's own version. npm: npm version (package-lock too).
+        if (pm.name === 'bun') {
+            const file = join(clientWeb, 'package.json');
+            writeFileSync(file, setVersion(readFileSync(file, 'utf8'), tag.slice(1)));
+        } else {
+            const v = sh('npm', ['version', tag.slice(1), '--no-git-tag-version'], clientWeb);
+            if (!v.ok) return { ...row, result: 'failed', reason: `npm version failed: ${v.out.trim()}` };
+        }
+        git(
+            client.path,
+            'add',
+            ...['web/package.json', `web/${pm.lockfile}`].filter((f) => existsSync(join(client.path, f)))
+        );
         git(client.path, 'commit', '-q', '-m', `${tag}: panel on kit ${version}`);
         git(client.path, 'tag', tag);
         const push = sh('git', ['push', '-q', 'origin', client.branch, tag], client.path);

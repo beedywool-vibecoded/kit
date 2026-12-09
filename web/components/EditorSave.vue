@@ -76,8 +76,7 @@ onBeforeUnmount(hide);
                 >
                     <Icon :name="i.icon" :size="20" />
                     <span class="txt"
-                        ><span>{{ i.label }}</span
-                        ><span v-if="i.hint" class="hint">{{ i.hint }}</span></span
+                        ><span>{{ i.label }}</span><span v-if="i.hint" class="hint">{{ i.hint }}</span></span
                     >
                 </button>
             </div>

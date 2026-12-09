@@ -77,7 +77,8 @@ export function upsertUser(u: { sub: string; email: string; name: string; pictur
 export function userBySub(sub: string): User | null {
     tables();
     const r = db.prepare('SELECT sub, email, name, picture FROM users WHERE sub = ?').get(sub) as
-        Omit<User, 'admin'> | undefined;
+        | Omit<User, 'admin'>
+        | undefined;
     return r ? { ...r, admin: isAdmin(r) } : null;
 }
 
