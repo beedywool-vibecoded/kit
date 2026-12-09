@@ -32,6 +32,9 @@ jobs:
                   GH_TOKEN: ${{ github.token }}
               run: |
                   file="beedywool-kit-${GITHUB_REF_NAME#v}.tgz"
+                  # A tag with a hyphen (v0.6.0-rc.1) is a prerelease: not "latest", so a rollout
+                  # without a version never picks it
+                  case "$GITHUB_REF_NAME" in *-*) pre=--prerelease ;; *) pre= ;; esac
                   gh release view "$GITHUB_REF_NAME" >/dev/null 2>&1 \
-                      || gh release create "$GITHUB_REF_NAME" --title "$GITHUB_REF_NAME" --generate-notes
+                      || gh release create "$GITHUB_REF_NAME" --title "$GITHUB_REF_NAME" --generate-notes $pre
                   gh release upload "$GITHUB_REF_NAME" "$file" --clobber
