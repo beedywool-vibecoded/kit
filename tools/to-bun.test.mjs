@@ -204,3 +204,30 @@ test('bunWorkflow: setup-node steps become setup-bun, npm commands Bun ones', ()
     );
     assert.equal(four.notes.length, 1);
 });
+
+test('bunDockerfile: a stage with system packages keeps node:24-alpine and copies Bun in', () => {
+    const { text, notes } = bunDockerfile(`FROM node:24-alpine AS web
+RUN npm ci
+FROM node:24-alpine
+RUN apk add --no-cache ffmpeg
+COPY server/package.json server/package-lock.json ./server/
+RUN cd server && npm ci --omit=dev
+RUN mkdir -p /data && chown node:node /data
+USER node
+CMD ["node", "server/src/index.ts"]`);
+    assert.equal(
+        text,
+        `FROM oven/bun:1.4-alpine AS web
+RUN bun install --frozen-lockfile --ignore-scripts
+FROM node:24-alpine
+# Bun's binary on node's own Alpine (the system packages below stay the same)
+COPY --from=oven/bun:1.4-alpine /usr/local/bin/bun /usr/local/bin/bun
+RUN apk add --no-cache ffmpeg
+COPY server/package.json server/bun.lock ./server/
+RUN cd server && bun install --frozen-lockfile --production --ignore-scripts
+RUN mkdir -p /data && chown node:node /data
+USER node
+CMD ["bun", "server/src/index.ts"]`
+    );
+    assert.deepEqual(notes, []);
+});

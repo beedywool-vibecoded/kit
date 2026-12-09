@@ -113,11 +113,24 @@ export function bunDocs(text) {
  */
 export function bunDockerfile(text) {
     const notes = [];
+    const src = text.split('\n');
+    // A stage that installs system packages keeps node:24-alpine and gets Bun's binary copied in:
+    // oven/bun's Alpine release isn't node's, and ffmpeg or LibreOffice must stay the ones they are.
+    const keepsAlpine = new Set();
+    src.forEach((line, i) => {
+        if (!/^FROM\s+node:24-alpine\b/i.test(line)) return;
+        for (let j = i + 1; j < src.length && !/^FROM\s/i.test(src[j]); j++)
+            if (/\bapk add\b/.test(src[j])) keepsAlpine.add(i);
+    });
     let bunStage = false;
-    const lines = text.split('\n').map((line, i) => {
+    let ownUser = true;
+    const lines = src.map((line, i) => {
         const from = /^FROM\s+(\S+)(.*)$/i.exec(line);
         if (from) {
             bunStage = from[1] === 'node:24-alpine';
+            ownUser = !keepsAlpine.has(i);
+            if (bunStage && !ownUser)
+                return `${line}\n# Bun's binary on node's own Alpine (the system packages below stay the same)\nCOPY --from=oven/bun:1.4-alpine /usr/local/bin/bun /usr/local/bin/bun`;
             if (bunStage) return `FROM oven/bun:1.4-alpine${from[2]}`;
             if (/^node:/.test(from[1])) notes.push(`line ${i + 1}: ${line.trim()} (another Node image: left as is)`);
             return line;
@@ -137,9 +150,9 @@ export function bunDockerfile(text) {
             )
             .replace(/\bnpm ci\b(?: --no-audit)?(?: --no-fund)?/g, 'bun install --frozen-lockfile --ignore-scripts')
             .replace(/\bnpm run\s/g, 'bun run ')
-            .replace(/\bnode:node\b/g, 'bun:bun')
-            .replace(/--chown=node\b/g, '--chown=bun')
-            .replace(/^USER node\b/, 'USER bun')
+            .replace(/\bnode:node\b/g, (m) => (ownUser ? 'bun:bun' : m))
+            .replace(/--chown=node\b/g, (m) => (ownUser ? '--chown=bun' : m))
+            .replace(/^USER node\b/, (m) => (ownUser ? 'USER bun' : m))
             .replace(/^CMD \["node",/, 'CMD ["bun",');
     });
     const out = lines.join('\n');
@@ -147,8 +160,12 @@ export function bunDockerfile(text) {
     let stage = false;
     out.split('\n').forEach((line, i) => {
         const from = /^FROM\s+(\S+)/i.exec(line);
-        if (from) stage = from[1].startsWith('oven/bun');
-        else if (stage && !/^\s*#/.test(line) && /\b(npm|npx)\b|\bnode\s/.test(line))
+        if (from) stage = from[1].startsWith('oven/bun') || from[1] === 'node:24-alpine';
+        else if (
+            stage &&
+            !/^\s*#/.test(line) &&
+            /\b(npm|npx)\b|\bnode\s/.test(line.replace(/\bnode:node\b|^USER node\b/g, ''))
+        )
             notes.push(`line ${i + 1}: ${line.trim()} (npm or node left in a Bun stage)`);
     });
     return { text: out, notes };
