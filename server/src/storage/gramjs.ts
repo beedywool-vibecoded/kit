@@ -4,14 +4,19 @@
 // Downloads go to the DC that holds the document (from Stash).
 import { randomBytes } from 'node:crypto';
 import bigInt from 'big-integer';
-import { Api, TelegramClient } from 'telegram';
-import { FileMigrateError } from 'telegram/errors/index.js';
-import { Logger } from 'telegram/extensions/index.js';
-import { LogLevel } from 'telegram/extensions/Logger.js';
-import { computeCheck } from 'telegram/Password.js';
-import { StringSession } from 'telegram/sessions/StringSession.js';
+// Everything through the package's root: GramJS is CommonJS with circular requires that only
+// resolve when its index loads first, and Bun doesn't promise the order in which it loads a file's
+// CommonJS imports (StringSession.js first fails with "The superclass is not a constructor").
+import { Api, TelegramClient, errors, extensions, password as tgPassword, sessions } from 'telegram';
+import type { LogLevel } from 'telegram/extensions/Logger.js';
 import { app } from '../config.ts';
 import type { TgChannel, TgClient, TgDocument, TgFactory, TgUser } from './telegram-client.ts';
+
+const { FileMigrateError } = errors;
+const { Logger } = extensions;
+const { computeCheck } = tgPassword;
+const { StringSession } = sessions;
+type StringSession = InstanceType<typeof StringSession>;
 
 const rpc = (errorMessage: string) => Object.assign(new Error(errorMessage), { errorMessage });
 
@@ -41,7 +46,7 @@ export function gramjsFactory(apiId: number, apiHash: string): TgFactory {
     return async (saved) => {
         const client = new TelegramClient(new StringSession(saved), apiId, apiHash, {
             connectionRetries: 3,
-            baseLogger: new Logger(LogLevel.ERROR),
+            baseLogger: new Logger('error' as LogLevel),
             // Shown in the account's own active sessions: the app, not the person's phone
             deviceModel: `${app().appName} server`,
             systemVersion: 'Linux',
