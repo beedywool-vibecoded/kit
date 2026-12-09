@@ -22,8 +22,9 @@ export function nodeFetchError(e: unknown, input: unknown): unknown {
             return new DOMException('This operation was aborted', 'AbortError');
         return e;
     }
-    if (!(e instanceof TypeError)) return e;
-    const code = (e as TypeError & { code?: string }).code;
+    // Bun's network failures are TypeErrors, or plain Errors with a code (ERR_PROXY_TUNNEL)
+    const code = e instanceof Error ? (e as Error & { code?: unknown }).code : undefined;
+    if (!(e instanceof TypeError) && typeof code !== 'string') return e;
     if (code === 'ERR_INVALID_URL') {
         const url = input instanceof Request ? input.url : String(input);
         return new TypeError(`Failed to parse URL from ${url}`, { cause: e });

@@ -3,7 +3,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { createServer, type Server } from 'node:http';
 import type { AddressInfo } from 'node:net';
-import '../src/fetch-errors.ts';
+import { nodeFetchError } from '../src/fetch-errors.ts';
 
 const reason = async (p: Promise<unknown>) =>
     p.then(
@@ -57,4 +57,13 @@ test('a connection closed before an answer is "fetch failed" too', async () => {
     } finally {
         s.close();
     }
+});
+
+test('an error with a code (a proxy that refuses the tunnel) is a network failure; other errors stay', () => {
+    const proxy = Object.assign(new Error('Proxy refused to open a tunnel: 403'), { code: 'ERR_PROXY_TUNNEL' });
+    const mapped = nodeFetchError(proxy, 'https://example.com/') as Error;
+    assert.equal(mapped.message, 'fetch failed');
+    assert.equal(mapped.cause, proxy);
+    const plain = new Error('something else');
+    assert.equal(nodeFetchError(plain, 'https://example.com/'), plain);
 });
