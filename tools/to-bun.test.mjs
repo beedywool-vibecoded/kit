@@ -99,7 +99,7 @@ test("bunDockerfile: the template's Dockerfile, line by line", () => {
 FROM oven/bun:1.4-alpine AS web
 WORKDIR /web
 COPY web/package.json web/bun.lock ./
-RUN bun install --frozen-lockfile
+RUN bun install --frozen-lockfile --ignore-scripts
 COPY web/ ./
 RUN bun run build
 
@@ -107,7 +107,7 @@ RUN bun run build
 FROM oven/bun:1.4-alpine
 WORKDIR /app
 COPY server/package.json server/bun.lock ./server/
-RUN cd server && bun install --frozen-lockfile --production
+RUN cd server && bun install --frozen-lockfile --production --ignore-scripts
 COPY server/src ./server/src
 COPY --from=web /web/dist ./web/dist
 RUN chmod -R a+rX /app && mkdir -p /data && chown bun:bun /data

@@ -106,7 +106,9 @@ export function bunDocs(text) {
 
 /**
  * The Dockerfile's standard lines, in stages built FROM node:24-alpine (the template's two): the
- * image, lockfile, install, build, user and command. Other stages (a third-party Node program, a
+ * image, lockfile, install, build, user and command. Installs skip dependencies' install scripts,
+ * as npm does today (it runs none it wasn't told to approve): Bun would run the ones on its trusted
+ * list, and bufferutil's tries to compile, with no compiler in the image. Other stages (a third-party Node program, a
  * Node binary copied into another image) are left as they are and reported: they need a person.
  */
 export function bunDockerfile(text) {
@@ -129,8 +131,8 @@ export function bunDockerfile(text) {
         }
         return line
             .replace(/(\S+\/)?package-lock\.json/g, (_, dir = '') => `${dir}bun.lock`)
-            .replace(/\bnpm (?:ci|install) --omit=dev\b/g, 'bun install --frozen-lockfile --production')
-            .replace(/\bnpm ci\b(?: --no-audit)?(?: --no-fund)?/g, 'bun install --frozen-lockfile')
+            .replace(/\bnpm (?:ci|install) --omit=dev\b/g, 'bun install --frozen-lockfile --production --ignore-scripts')
+            .replace(/\bnpm ci\b(?: --no-audit)?(?: --no-fund)?/g, 'bun install --frozen-lockfile --ignore-scripts')
             .replace(/\bnpm run\s/g, 'bun run ')
             .replace(/\bnode:node\b/g, 'bun:bun')
             .replace(/--chown=node\b/g, '--chown=bun')
