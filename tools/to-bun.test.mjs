@@ -66,7 +66,7 @@ test('bunScript and bunServerScript: node and npx become bun and bunx, nothing e
 test('bunDocs: commands in Markdown', () => {
     assert.equal(
         bunDocs('Run `npm install`, then `npm run dev` and `npm test`; CI: npm ci. node --test, npx playwright.'),
-        'Run `bun install`, then `bun run dev` and `bun run test`; CI: bun install --frozen-lockfile. bun test, bunx playwright.'
+        'Run `bun install`, then `bun run dev` and `bun run test`; CI: bun install --frozen-lockfile. bun test, bunx --bun playwright.'
     );
     assert.equal(bunDocs('the lockfiles (package-lock.json)'), 'the lockfiles (bun.lock)');
 });
@@ -185,7 +185,7 @@ test('bunWorkflow: setup-node steps become setup-bun, npm commands Bun ones', ()
 
       - run: bun install --frozen-lockfile
       # comment about npm
-      - run: bun run build && bun run test && bunx cap sync android
+      - run: bun run build && bun run test && bunx --bun cap sync android
       - name: Tag
         run: test "v$(bun -p "require('./web/package.json').version")" = "$GITHUB_REF_NAME"
 `

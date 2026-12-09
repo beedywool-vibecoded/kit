@@ -20,6 +20,15 @@
 //   3. bun install; every source file reduced to what it compiles to (tools/format-proof.mjs), oxfmt,
 //      then the proof that the reformat changed only the layout (else: stop)
 //   4. the checks: format, lint, web build and tests, server types and tests
+//
+// What an app on Bun has to know:
+// - Every package folder gets a bunfig.toml (`[run] bun = true`): `bun run` then starts vite, vue-tsc
+//   and oxlint on Bun, as the Docker build does, never on a Node the machine happens to have (Vite's
+//   module-preload helper is the one output that tells the two apart). bunx needs its own --bun
+//   (`bunx --bun cap sync android`: Capacitor refuses a Node older than 24).
+// - `bun test` stops a test after 5 s where node:test had no limit: a slow suite passes --timeout.
+// - A Dockerfile stage that runs `apk add` keeps node:24-alpine (Alpine 3.25, the Bun image is 3.24)
+//   and copies bun in. Every Dockerfile and every workflow is converted.
 import { existsSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { dirname, join, relative, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -80,7 +89,9 @@ export function bunTestCommand(script) {
 
 /** Every other script: `node x` → `bun x` (node -e, node -p and a script file alike), npx → bunx. */
 export function bunScript(script) {
-    return script.replace(/(^|&&\s*|\|\|\s*|;\s*|\$\()node(?=\s)/g, '$1bun').replace(/(^|&&\s*)npx\s/g, '$1bunx ');
+    return script
+        .replace(/(^|&&\s*|\|\|\s*|;\s*|\$\()node(?=\s)/g, '$1bun')
+        .replace(/(^|&&\s*)npx\s/g, '$1bunx --bun ');
 }
 
 /** The server's scripts: watch mode and the .env file (Bun skips a missing one, as Node's -if-exists). */
@@ -99,7 +110,7 @@ export function bunDocs(text) {
         .replace(/\bnpm test\b/g, 'bun run test')
         .replace(/\bnpm ci\b/g, 'bun install --frozen-lockfile')
         .replace(/\bnpm install\b/g, 'bun install')
-        .replace(/\bnpx\s/g, 'bunx ')
+        .replace(/\bnpx\s/g, 'bunx --bun ')
         .replace(/\bnode --test\b/g, 'bun test')
         .replace(/package-lock\.json/g, 'bun.lock');
 }
@@ -212,7 +223,7 @@ export function bunWorkflow(text) {
         .replace(/\bnpm install\b/g, 'bun install')
         .replace(/\bnpm test\b/g, 'bun run test')
         .replace(/\bnpm run\b/g, 'bun run')
-        .replace(/\bnpx\b/g, 'bunx')
+        .replace(/\bnpx\b/g, 'bunx --bun')
         .replace(/\bnode -p\b/g, 'bun -p');
     text2.split('\n').forEach((line, k) => {
         if (/\bnpm\b|\bnode\b(?!_modules)|package-lock/.test(line) && !/^\s*#/.test(line))
@@ -263,6 +274,13 @@ function withKey(obj, key, value, after) {
     if (!(key in out)) out[key] = value;
     return out;
 }
+
+/** Each package's scripts run their tools on Bun, never on a Node the machine happens to have. */
+export const BUNFIG = `# Package scripts start their tools (vite, vue-tsc, oxlint...) on Bun, not on a Node the machine
+# may have: the same runtime here, in CI and in the Docker build. bunx needs its own --bun.
+[run]
+bun = true
+`;
 
 function main(argv) {
     const args = { app: null, kit: KIT_PKG.version, tarball: null, checks: true };
@@ -328,6 +346,7 @@ function main(argv) {
         const from = rewriteKitUrl(text, args.kit).from;
         text = text.replace(/"@beedywool\/kit": "[^"]+"/g, `"@beedywool/kit": "${url}"`);
         writeFileSync(file, text);
+        writeFileSync(join(app, d, 'bunfig.toml'), BUNFIG);
         rmSync(join(app, d, 'package-lock.json'), { force: true });
         done.push(`${d}/package.json: scripts, tools, kit ${from[0] ?? '?'} -> ${args.kit}`);
     }
