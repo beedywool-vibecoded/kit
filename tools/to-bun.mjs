@@ -131,7 +131,10 @@ export function bunDockerfile(text) {
         }
         return line
             .replace(/(\S+\/)?package-lock\.json/g, (_, dir = '') => `${dir}bun.lock`)
-            .replace(/\bnpm (?:ci|install) --omit=dev\b/g, 'bun install --frozen-lockfile --production --ignore-scripts')
+            .replace(
+                /\bnpm (?:ci|install) --omit=dev\b/g,
+                'bun install --frozen-lockfile --production --ignore-scripts'
+            )
             .replace(/\bnpm ci\b(?: --no-audit)?(?: --no-fund)?/g, 'bun install --frozen-lockfile --ignore-scripts')
             .replace(/\bnpm run\s/g, 'bun run ')
             .replace(/\bnode:node\b/g, 'bun:bun')
@@ -348,6 +351,7 @@ function main(argv) {
         throw new Error('the reformat changed more than the layout: look at the files above before going on');
     }
     done.push('oxfmt: reformatted, the same compiled code (format-proof)');
+    for (const line of cmp.out.split('\n')) if (/white-space: pre/.test(line)) notes.push(line.trim());
 
     // The release URL in place of the local tarball (the same bytes, so the same integrity)
     if (args.tarball) {
