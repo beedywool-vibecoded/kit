@@ -7,7 +7,9 @@
 //   bun tools/to-bun.mjs ../stash                 the kit version of this checkout
 //   bun tools/to-bun.mjs ../stash --kit 0.6.0     another release
 //   bun tools/to-bun.mjs ../stash --no-checks     rewrite only
-//   --kit-url URL   install the kit from URL (a local tarball before a release: testing only)
+//   --kit-tarball F before the release exists: install the kit from F, the tarball `bun pm pack`
+//                   made of the release's commit (byte for byte the release's: the pack is
+//                   reproducible), then write the release URL into package.json and bun.lock
 //
 // The steps, in order:
 //   1. refuse a dirty tree; install the app as it is with Bun (bun.lock from package-lock.json: the
@@ -191,11 +193,11 @@ function withKey(obj, key, value, after) {
 }
 
 function main(argv) {
-    const args = { app: null, kit: KIT_PKG.version, kitUrl: null, checks: true };
+    const args = { app: null, kit: KIT_PKG.version, tarball: null, checks: true };
     for (let i = 0; i < argv.length; i++) {
         const a = argv[i];
         if (a === '--kit') args.kit = argv[++i];
-        else if (a === '--kit-url') args.kitUrl = argv[++i];
+        else if (a === '--kit-tarball') args.tarball = resolve(argv[++i]);
         else if (a === '--no-checks') args.checks = false;
         else if (!a.startsWith('-') && !args.app) args.app = resolve(a);
         else throw new Error(`Unknown argument: ${a}`);
@@ -216,7 +218,8 @@ function main(argv) {
     for (const d of pkgs) if (!run('bun install', join(app, d)).ok) throw new Error(`bun install failed in ${d}`);
 
     // 2. package.json files
-    const url = args.kitUrl ?? kitUrl(args.kit);
+    const release = kitUrl(args.kit);
+    const url = args.tarball ? `file:${args.tarball}` : release;
     for (const d of pkgs) {
         const file = join(app, d, 'package.json');
         let p = readJson(file);
@@ -254,7 +257,7 @@ function main(argv) {
         text = text.replace(/"@beedywool\/kit": "[^"]+"/g, `"@beedywool/kit": "${url}"`);
         writeFileSync(file, text);
         rmSync(join(app, d, 'package-lock.json'), { force: true });
-        done.push(`${d}/package.json: scripts, tools, kit ${from[0] ?? '?'} -> ${args.kitUrl ? url : args.kit}`);
+        done.push(`${d}/package.json: scripts, tools, kit ${from[0] ?? '?'} -> ${args.kit}`);
     }
 
     // Lint and format configs
@@ -343,6 +346,17 @@ function main(argv) {
         throw new Error('the reformat changed more than the layout: look at the files above before going on');
     }
     done.push('oxfmt: reformatted, the same compiled code (format-proof)');
+
+    // The release URL in place of the local tarball (the same bytes, so the same integrity)
+    if (args.tarball) {
+        for (const d of pkgs)
+            for (const f of ['package.json', 'bun.lock']) {
+                const file = join(app, d, f);
+                const text = readFileSync(file, 'utf8');
+                writeFileSync(file, text.replaceAll(`file:${args.tarball}`, release).replaceAll(args.tarball, release));
+            }
+        done.push(`kit installed from ${args.tarball}, written as ${release}`);
+    }
 
     // 4. Checks
     const results = [];

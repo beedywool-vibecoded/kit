@@ -107,6 +107,8 @@ A failure that comes from the kit is fixed here: patch release, then run it agai
 
 ```sh
 bun tools/to-bun.mjs ../stash             # rewrites the app for this kit version; commits nothing
+bun pm pack --destination /tmp && bun tools/to-bun.mjs ../stash --kit-tarball /tmp/beedywool-kit-<version>.tgz
+                                          # before the release exists (the pack is reproducible)
 ```
 
 It installs the app as it is with Bun (`bun.lock` from `package-lock.json`, the same versions),
