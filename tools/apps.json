@@ -295,6 +295,19 @@
             ]
         },
         {
+            "name": "carry",
+            "path": "../carry",
+            "repo": "beedywool-vibecoded/carry",
+            "branch": "main",
+            "packages": [".", "web"],
+            "checks": [
+                { "dir": ".", "run": "npm run format:check" },
+                { "dir": ".", "run": "npm run lint" },
+                { "dir": "web", "run": "npm run build" },
+                { "dir": "web", "run": "npm test" }
+            ]
+        },
+        {
             "name": "folio",
             "path": "../folio",
             "repo": "beedywool-vibecoded/folio",
