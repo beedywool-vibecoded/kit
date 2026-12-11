@@ -149,10 +149,14 @@ export function app() {
     return current;
 }
 
-/** An environment variable: the plain name, else the app's old prefixed one (envPrefix). */
+/**
+ * An environment variable: the plain name, else the app's old prefixed one (envPrefix). Empty counts
+ * as unset: Docker Compose's `${NAME:-}` passes "" for a variable left out of .env, and the defaults
+ * (the app id as SSO client, localhost as PUBLIC_URL…) must still apply then.
+ */
 export function env(name: string): string | undefined {
     const prefix = current?.envPrefix ?? '';
-    return process.env[name] ?? (prefix ? process.env[prefix + name] : undefined);
+    return process.env[name] || (prefix ? process.env[prefix + name] : undefined) || undefined;
 }
 
 /** A message for people, in the app's words. */

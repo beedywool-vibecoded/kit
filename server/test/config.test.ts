@@ -43,6 +43,11 @@ test('messages and prefixed variables', async () => {
     assert.equal(env('SSO_ISSUER'), 'https://lock.example.com');
     process.env.SSO_ISSUER = 'https://plain.example.com';
     assert.equal(env('SSO_ISSUER'), 'https://plain.example.com');
+    // Compose passes "" for a variable left out of .env: the default must still apply
+    process.env.SSO_ISSUER = '';
+    assert.equal(env('SSO_ISSUER'), 'https://lock.example.com');
+    process.env.LOCK_SSO_ISSUER = '';
+    assert.equal(env('SSO_ISSUER'), undefined);
     delete process.env.SSO_ISSUER;
     delete process.env.LOCK_SSO_ISSUER;
     assert.throws(() => defineApp({ appId: 'Bad Id', appName: 'x' }), /appId/);
