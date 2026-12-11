@@ -5,8 +5,8 @@
 // - nothing drawn for the first 300 ms, but the skeleton's place is kept (it is there, invisible),
 //   so a quick load goes straight to the content and nothing below moves;
 // - a skeleton once shown stays at least 500 ms, so it never flashes;
-// - then it cross-fades to the content, and the height glides from the skeleton's to the content's
-//   (size the skeleton like the content and nothing moves at all);
+// - then it cross-fades to the content while the height glides from the skeleton's to the content's,
+//   never clipping either (size the skeleton like the content and nothing moves at all);
 // - once shown, the content stays: `ready` going back to false (a refetch) changes nothing. A new
 //   subject (another song) is a new LoadSwap: give it a `:key`.
 // Reduced motion: the same timing, no fade and no glide. Inside a HeightGlide, `:glide="false"`.
@@ -38,9 +38,12 @@ const props = withDefaults(
 
 const { phase } = useLoadState(() => props.ready, { delay: props.delay, min: props.min });
 
-// The swap: the holder keeps the skeleton's height while the skeleton fades out and the content fades
-// in (both in the same grid cell), then glides to the content's height
+// The swap: the skeleton fades out and the content fades in (both in the same grid cell) while the
+// holder glides from the skeleton's height to the content's, all at once. Nothing is clipped: a
+// content taller than its skeleton shows whole from the first frame instead of being cut flat
+// until the glide catches up.
 const holder = ref<HTMLElement>();
+const content = ref<HTMLElement>();
 let moving: Animation | undefined;
 let from = -1;
 watch(
@@ -48,36 +51,31 @@ watch(
     (p, was) => {
         if (p !== 'content' || was === 'content' || !holder.value || !props.glide) return;
         from = holder.value.offsetHeight;
-        holder.value.style.height = `${from}px`;
-        holder.value.style.overflow = 'clip';
     },
     { flush: 'pre' }
 );
-function settle() {
-    const h = holder.value;
-    if (!h || from < 0) return;
-    h.style.height = '';
-    const to = h.offsetHeight;
-    const start = from;
-    from = -1;
-    if (Math.abs(start - to) < 1 || reducedMotion()) {
-        h.style.overflow = '';
-        return;
-    }
-    moving?.cancel();
-    moving = animate(h, [{ height: `${start}px` }, { height: `${to}px` }], 'slowEffects', { fill: 'none' });
-    moving.finished
-        .catch(() => undefined)
-        .finally(() => {
-            if (!h.getAnimations().length) h.style.overflow = '';
-        });
-}
+watch(
+    phase,
+    (p) => {
+        const h = holder.value;
+        if (p !== 'content' || !h || from < 0) return;
+        const start = from;
+        from = -1;
+        // The skeleton is still in the cell while it fades: the content's own height is the target
+        const to = content.value?.offsetHeight ?? h.offsetHeight;
+        if (Math.abs(start - to) < 1 || reducedMotion()) return;
+        moving?.cancel();
+        moving = animate(h, [{ height: `${start}px` }, { height: `${to}px` }], 'slowEffects', { fill: 'none' });
+        moving.finished.catch(() => undefined);
+    },
+    { flush: 'post' }
+);
 onBeforeUnmount(() => moving?.cancel());
 </script>
 
 <template>
     <div ref="holder" class="load-swap">
-        <Transition name="lsw" @after-leave="settle">
+        <Transition name="lsw">
             <div
                 v-if="phase !== 'content'"
                 class="lsw-skel"
@@ -89,7 +87,7 @@ onBeforeUnmount(() => moving?.cancel());
             </div>
         </Transition>
         <Transition name="lsw-in">
-            <div v-if="phase === 'content'" class="lsw-content">
+            <div v-if="phase === 'content'" ref="content" class="lsw-content">
                 <slot />
             </div>
         </Transition>
