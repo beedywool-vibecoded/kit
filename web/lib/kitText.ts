@@ -131,6 +131,13 @@ const texts = {
     accountSignedIn: 'Signed in' as Text,
     accountNoSignIn: 'No sign-in on this server (AUTH=none)' as Text,
     accountSso: 'BlackLight account' as Text,
+    // AccountMenu: the account's card under its picture, with the storages' space
+    accountOf: fn((name) => `Account: ${name}`),
+    accountStorage: 'Storage' as Text,
+    accountUnlimited: 'Unlimited' as Text,
+    accountSpaceUsed: fn((amount) => `${amount} used`),
+    accountSpaceOf: fn((provider) => `Space used on ${provider}`),
+    accountFavorite: 'New files go here first' as Text,
     signOut: 'Sign out' as Text,
     signOutAsk: 'Sign out?' as Text,
     signOutBody: fn((app) => `You'll need to sign in again to use ${app} on this device.`),

@@ -41,6 +41,9 @@ import PushControl from '@beedywool/kit/components/PushControl.vue';
 import AppLockSettings from '@beedywool/kit/components/AppLockSettings.vue';
 import StorageCard from '@beedywool/kit/components/StorageCard.vue';
 import AccessCard from '@beedywool/kit/components/AccessCard.vue';
+import AccountMenu from '@beedywool/kit/components/AccountMenu.vue';
+import { session } from '@beedywool/kit/lib/api';
+import { storage } from '@beedywool/kit/lib/storage';
 import { confirmAction, confirmDelete } from '@beedywool/kit/lib/confirm';
 import { toast } from '@beedywool/kit/lib/ui';
 import type { ShapeKind } from '@beedywool/kit/lib/shapes';
@@ -160,6 +163,35 @@ const ICONS: IconName[] = [
     'star',
     'bolt',
 ];
+// The account menu needs someone signed in and connections with their space: the demo has no server
+if (!session.user) {
+    session.noAuth = false;
+    session.user = { sub: '1', email: 'ada@example.com', name: 'Ada Lovelace', picture: '', admin: true };
+}
+storage.value ??= {
+    drive: {
+        configured: true,
+        account: { email: 'ada@gmail.com', name: 'Ada', connected: 0, error: null, used: 13.6e9, limit: 15e9 } as never,
+    },
+    telegram: {
+        configured: true,
+        account: { name: 'Ada', username: 'ada', phone: '+44 •••• 12', error: null },
+    },
+    nextcloud: {
+        configured: true,
+        account: {
+            server: 'cloud.example.com',
+            user: 'ada',
+            name: 'Ada',
+            email: '',
+            connected: 0,
+            error: null,
+            used: 42e9,
+            limit: 100e9,
+        } as never,
+    },
+    favorite: 'nextcloud',
+};
 const filled = ref(false);
 
 // The kit's other pieces
@@ -633,6 +665,19 @@ async function ask() {
                         <button type="button" class="btn btn-tonal st" @click="ncOpen = true">Nextcloud dialog</button>
                         <button type="button" class="btn btn-tonal st" @click="tgOpen = true">Telegram dialog</button>
                     </div>
+                </section>
+
+                <section class="card" data-ref="account-menu">
+                    <div class="card-head">
+                        <Icon name="person" />
+                        <h2>Account menu</h2>
+                        <span class="grow" />
+                        <AccountMenu storage />
+                    </div>
+                    <p class="muted small rule">
+                        AccountMenu: the picture opens who is signed in and, with <code>storage</code>, each
+                        connection's space; a star by where new files go first.
+                    </p>
                 </section>
 
                 <AccessCard />
