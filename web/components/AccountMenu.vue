@@ -277,14 +277,14 @@ defineExpose({ show, hide });
     border-radius: 50%;
     object-fit: cover;
 }
-/* In the bar: a ring around the picture (a 1 px gap, then 4 px of the primary colour), the way Google
-   marks the account; 38 + 2 × 5 = 48 px, the whole ring inside the target. An outline: it takes no
-   room, so nothing around the button moves */
+/* In the bar: a ring around the picture (a 1 px gap, then 3 px of the primary colour), the way Google
+   marks the account; 32 + 2 × 4 = 40 px, inside the 48 px target. An outline: it takes no room, so
+   nothing around the button moves */
 .account .av {
-    width: 38px;
-    height: 38px;
+    width: 32px;
+    height: 32px;
     border: none;
-    outline: 4px solid var(--primary);
+    outline: 3px solid var(--primary);
     outline-offset: 1px;
 }
 .av.ph {
