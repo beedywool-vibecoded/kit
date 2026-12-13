@@ -17,7 +17,17 @@ const sub = (endpoint: string) => ({ subscription: { endpoint, keys: { p256dh: k
 
 test('only push services are accepted', async () => {
     const { cookie } = await t.signIn('admin');
-    for (const bad of ['http://fcm.googleapis.com/x', 'https://127.0.0.1/x', 'https://evil.example.com/x', 'nope'])
+    for (const bad of [
+        'http://fcm.googleapis.com/x',
+        'https://127.0.0.1/x',
+        'https://evil.example.com/x',
+        'nope',
+        // web-push's older URL parser would send these to 10.0.0.5
+        'https://10.0.0.5;.push.apple.com/x',
+        'https://10.0.0.5%3B.push.apple.com/x',
+        'https://fcm.googleapis.com:443/x',
+        'https://FCM.googleapis.com/x',
+    ])
         assert.equal(
             (await t.api(cookie, '/push/subscribe', { method: 'POST', body: JSON.stringify(sub(bad)) })).status,
             400,

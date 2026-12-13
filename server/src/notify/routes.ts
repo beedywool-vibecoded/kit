@@ -44,7 +44,17 @@ export function validEndpoint(v: unknown): string {
     } catch {
         throw fail(400, msg('push.invalid'));
     }
-    if (u.protocol !== 'https:' || u.port || u.username || u.password || !PUSH_HOSTS.some((h) => h.test(u.hostname)))
+    // A plain host only, and the address exactly as parsed: web-push sends with Node's older URL
+    // parser, which reads `https://10.0.0.5;.push.apple.com/` as host 10.0.0.5
+    if (
+        u.protocol !== 'https:' ||
+        u.port ||
+        u.username ||
+        u.password ||
+        !/^[a-z0-9.-]+$/.test(u.hostname) ||
+        u.href !== v ||
+        !PUSH_HOSTS.some((h) => h.test(u.hostname))
+    )
         throw fail(400, msg('push.unsupported'));
     return v;
 }

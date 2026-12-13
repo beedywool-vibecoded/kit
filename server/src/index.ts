@@ -17,6 +17,7 @@ export {
     type CspExtras,
 } from './http/headers.ts';
 export { serveStatic } from './http/static.ts';
+export { sameOriginWrites, type OriginOptions } from './http/origin.ts';
 export { readCapped, textCapped, jsonCapped } from './http/capped.ts';
 export { rateLimit, waitText, type Limiter } from './http/rate-limit.ts';
 export * from './auth/index.ts';

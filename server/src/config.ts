@@ -28,6 +28,7 @@ export interface Messages {
     'http.unreadable': string;
     'http.tooLarge': string;
     'http.tooMany': string;
+    'http.crossSite': string;
     'push.invalid': string;
     'push.unsupported': string;
     'push.off': string;
@@ -82,6 +83,7 @@ const EN: Messages = {
     'http.unreadable': 'This request can’t be read.',
     'http.tooLarge': 'This is too large to send.',
     'http.tooMany': 'Too many tries: wait {wait}.',
+    'http.crossSite': 'This request came from another site.',
     'push.invalid': 'Invalid push subscription.',
     'push.unsupported': 'This push service is not supported.',
     'push.off': 'Notifications are not on in this browser.',

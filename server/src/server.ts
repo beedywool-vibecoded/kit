@@ -9,6 +9,7 @@ import { app as appConfig } from './config.ts';
 import { purgeExpired } from './db.ts';
 import { devWarnings } from './dev.ts';
 import { apiNotFound, errorHandler } from './http/errors.ts';
+import { sameOriginWrites } from './http/origin.ts';
 import { securityHeaders, type CspExtras, type Permissions } from './http/headers.ts';
 import { serveStatic } from './http/static.ts';
 import { adminRouter, type AdminOptions } from './auth/admin.ts';
@@ -36,6 +37,9 @@ export interface ServerOptions {
     jsonLimit?: string;
     /** Paths that read their own body (uploads, express.raw): the JSON parser leaves them alone. */
     ownBody?: (path: string) => boolean;
+    /** Other sites whose pages may write here with the session cookie (`https://lock.example.com`);
+     *  ALLOWED_ORIGINS adds to them. Every other cross-site write that carries a cookie is refused. */
+    origins?: string[];
     /** Express's trust proxy (default TRUST_PROXY, else 'loopback'). */
     trustProxy?: string;
     /** BlackLight sign-in; `false`: no accounts at all (no /auth routes, no /api/session). */
@@ -77,6 +81,8 @@ export function createServer(opts: ServerOptions) {
     const own = opts.ownBody;
     app.use(own ? (req, res, next) => (own(req.path) ? next() : json(req, res, next)) : json);
     app.use(securityHeaders({ permissions: opts.permissions, csp: opts.csp }));
+    // Before every route, sign-in's own included (POST /api/logout)
+    app.use(sameOriginWrites({ origins: opts.origins }));
     for (const mw of opts.early ?? []) app.use(mw);
     if (opts.tokens && opts.auth !== false) app.use(tokenPreflight);
 
