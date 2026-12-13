@@ -19,6 +19,7 @@ test('a write from another site is refused', async () => {
         { origin: `${t.base}.evil.example.com` },
         { 'sec-fetch-site': 'cross-site' },
         { 'sec-fetch-site': 'same-site' },
+        { 'sec-fetch-site': 'cross-site', origin: t.base },
     ];
     for (const h of refused) assert.equal((await post(cookie, h)).status, 403, JSON.stringify(h));
     // Sign-out too: it is a write
@@ -37,6 +38,11 @@ test('the app itself, an allowed origin and cookie-less writes pass', async () =
     const { cookie } = await t.signIn('admin');
     assert.equal((await post(cookie, { origin: t.base })).status, 200);
     assert.equal((await post(cookie, { 'sec-fetch-site': 'same-origin' })).status, 200);
+    // Behind a proxy that rewrites Host, the browser's Sec-Fetch-Site still says it is the app
+    assert.equal(
+        (await post(cookie, { 'sec-fetch-site': 'same-origin', origin: 'https://app.example.com' })).status,
+        200
+    );
     assert.equal((await post(cookie, { origin: 'https://lock.example.com' })).status, 200);
     // No Origin, no Sec-Fetch-Site: not a browser's cross-site request
     assert.equal((await post(cookie, {})).status, 200);

@@ -33,20 +33,23 @@ export function sameOriginWrites(opts: OriginOptions = {}): RequestHandler {
     return (req, _res, next) => {
         if (SAFE.has(req.method) || !req.headers.cookie) return next();
         const origin = req.get('origin')?.toLowerCase();
-        if (origin && origin !== 'null') {
+        if (origin && origin !== 'null' && extra().has(origin)) return next();
+        // The browser's own word first: it doesn't depend on a proxy keeping the Host header
+        const site = req.get('sec-fetch-site');
+        if (site === 'same-origin' || site === 'none') return next();
+        if (site === 'cross-site' || site === 'same-site' || origin === 'null')
+            return next(fail(403, msg('http.crossSite')));
+        // An older browser: its Origin against the address it asked for
+        if (origin) {
             let host = '';
             try {
                 host = new URL(origin).host;
             } catch {
                 /* refused below */
             }
-            if (host && (host === ownHost(req) || extra().has(origin))) return next();
-            return next(fail(403, msg('http.crossSite')));
+            if (!host || host !== ownHost(req)) return next(fail(403, msg('http.crossSite')));
         }
-        // No Origin (older browsers, some form posts): the browser's own word on where it came from
-        const site = req.get('sec-fetch-site');
-        if (origin === 'null' || site === 'cross-site' || site === 'same-site')
-            return next(fail(403, msg('http.crossSite')));
+        // Neither header: not a browser's cross-site request
         next();
     };
 }
