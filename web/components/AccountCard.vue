@@ -1,7 +1,7 @@
 <script setup lang="ts">
 // Settings → Account: who is signed in (picture or initial, name, e-mail), the BlackLight account
 // page when the server signs in through it, and signing out (none with AUTH=none).
-import { computed } from 'vue';
+import { computed, ref } from 'vue';
 import Icon from './Icon.vue';
 import { session, signOut } from '../lib/api';
 import { confirmAction } from '../lib/confirm';
@@ -9,6 +9,8 @@ import { kitApp } from '../lib/kitConfig';
 import { kt } from '../lib/kitText';
 
 const app = kitApp();
+// A picture that doesn't load (an address gone stale): the initial instead of a broken image
+const broken = ref('');
 const initial = computed(() => (session.user?.name || session.user?.email || '?').slice(0, 1).toUpperCase());
 
 async function leave() {
@@ -25,11 +27,12 @@ async function leave() {
         <div class="setting">
             <div class="grow ident">
                 <img
-                    v-if="session.user?.picture"
+                    v-if="session.user?.picture && broken !== session.user.picture"
                     :src="session.user.picture"
                     class="av"
                     alt=""
                     referrerpolicy="no-referrer"
+                    @error="broken = session.user?.picture ?? ''"
                 />
                 <span v-else class="av ph" aria-hidden="true">{{ initial }}</span>
                 <div class="name">

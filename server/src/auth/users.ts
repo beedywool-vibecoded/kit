@@ -30,6 +30,25 @@ CREATE TABLE IF NOT EXISTS allowlist_removed (
   removed INTEGER NOT NULL
 );
 `);
+    // Pictures saved before BlackLight had a stable photo address: point them at it once
+    const old = db
+        .prepare("SELECT sub, picture FROM users WHERE picture LIKE '%/api/uploads/profile-photos/%'")
+        .all() as {
+        sub: string;
+        picture: string;
+    }[];
+    const fix = db.prepare('UPDATE users SET picture = ? WHERE sub = ?');
+    for (const u of old) fix.run(stablePicture(u.sub, u.picture), u.sub);
+}
+
+/**
+ * BlackLight gives each uploaded photo a new file address and deletes the old file, so an address
+ * kept from sign-in goes dead when the person changes their photo. Its stable address
+ * (/api/users/<sub>/photo) always leads to the current one: a photo file's address becomes that.
+ */
+export function stablePicture(sub: string, picture: string): string {
+    const m = /^(https?:\/\/[^/]+)\/api\/uploads\/profile-photos\/[^/?#]+$/.exec(picture);
+    return m ? `${m[1]}/api/users/${encodeURIComponent(sub)}/photo` : picture;
 }
 
 const EMAIL = /^[^@\s]+@[a-z0-9.-]+\.[a-z]{2,}$/;
@@ -71,7 +90,7 @@ export function upsertUser(u: { sub: string; email: string; name: string; pictur
     db.prepare(
         `INSERT INTO users (sub, email, name, picture, created, last_login) VALUES (?, ?, ?, ?, ?, ?)
      ON CONFLICT(sub) DO UPDATE SET email = excluded.email, name = excluded.name, picture = excluded.picture, last_login = excluded.last_login`
-    ).run(u.sub, u.email.toLowerCase(), u.name, u.picture, Date.now(), Date.now());
+    ).run(u.sub, u.email.toLowerCase(), u.name, stablePicture(u.sub, u.picture), Date.now(), Date.now());
 }
 
 export function userBySub(sub: string): User | null {

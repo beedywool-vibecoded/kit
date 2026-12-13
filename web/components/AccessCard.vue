@@ -3,7 +3,7 @@
 // Talks to the template server's /admin/allowlist and /admin/users.
 // Every word is in `texts`: an app says what access means for it (Lock: "Keyholder only", what a
 // removal does) or passes its translations (Forge), without a copy of this file.
-import { computed, onMounted, ref } from 'vue';
+import { computed, onMounted, reactive, ref } from 'vue';
 import CollapsibleCard from './CollapsibleCard.vue';
 import { foldHooks as fold } from '../lib/collapse';
 import Icon, { type IconName } from './Icon.vue';
@@ -12,6 +12,9 @@ import { api, del, post } from '../lib/api';
 import { ago } from '../lib/format';
 import { toast, toastError } from '../lib/ui';
 import type { AccountRow, AllowEntry } from '../lib/types';
+
+// Pictures that didn't load (an address gone stale): the initial instead of a broken image
+const broken = reactive(new Set<string>());
 
 export interface AccessTexts {
     title: string;
@@ -169,7 +172,14 @@ const summary = computed(() => tx.value.summary(allowlist.value.length));
 
         <h3>{{ tx.accounts }}</h3>
         <div v-for="u in users" :key="u.sub" class="row-a">
-            <img v-if="u.picture" :src="u.picture" class="av" alt="" referrerpolicy="no-referrer" />
+            <img
+                v-if="u.picture && !broken.has(u.picture)"
+                :src="u.picture"
+                class="av"
+                alt=""
+                referrerpolicy="no-referrer"
+                @error="broken.add(u.picture)"
+            />
             <span v-else class="av ph">{{ (u.name || u.email || '?').slice(0, 1).toUpperCase() }}</span>
             <span class="grow">
                 <span class="ellipsis">{{ u.name || u.email }}</span>
