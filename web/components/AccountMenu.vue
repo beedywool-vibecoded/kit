@@ -1,7 +1,7 @@
 <script setup lang="ts">
 // The signed-in account at the end of a bar (an editor's, the top bar's), the way Google shows its
 // own: the picture, or the initial. A tap opens a card under it: who is signed in, and, with
-// `storage`, each connected storage and its space (Telegram has no limit; Nextcloud and Google
+// `storage`, each connected storage and its space (none that isn't connected) (Telegram has no limit; Nextcloud and Google
 // Drive show the account's own allowance, from storageRouter({ space: true })), a star by the one
 // new files go to first when the server keeps a favorite; then the BlackLight account and Settings.
 // Nothing without sign-in (AUTH=none: there's no account).
@@ -15,6 +15,7 @@ import { kt } from '../lib/kitText';
 import { loadStorage, PROVIDER_NAME, storage as status, storageError, type Provider } from '../lib/storage';
 import Icon, { type IconName } from './Icon.vue';
 import LoadSwap from './LoadSwap.vue';
+import M3Grow from './M3Grow.vue';
 import ProgressBar from './ProgressBar.vue';
 import SkeletonBlock from './SkeletonBlock.vue';
 
@@ -187,43 +188,49 @@ defineExpose({ show, hide });
                     </div>
                 </div>
 
-                <section v-if="props.storage" class="places" :aria-label="kt('accountStorage')">
-                    <div class="sec-label">{{ kt('accountStorage') }}</div>
-                    <LoadSwap :ready="status !== null || Boolean(storageError)">
-                        <template #skeleton><SkeletonBlock kind="rows" :count="2" class="sk" /></template>
-                        <p v-if="!status" class="muted small none">{{ storageError }}</p>
-                        <p v-else-if="!places.length" class="muted small none">{{ kt('storageNotConnected') }}</p>
-                        <div v-for="p in places" :key="p.id" class="place">
-                            <Icon :name="p.icon" :size="20" class="pi" />
-                            <div class="pbody">
-                                <div class="pname">
-                                    <span class="ellipsis">{{ p.name }}</span>
-                                    <span
-                                        v-if="p.favorite"
-                                        v-tip="kt('accountFavorite')"
-                                        class="fav"
-                                        role="img"
-                                        :aria-label="kt('accountFavorite')"
-                                        tabindex="0"
-                                    >
-                                        <Icon name="star" :size="16" filled />
-                                    </span>
+                <!-- Only what is connected: with nothing connected (or the connections unavailable)
+                     the section folds away -->
+                <M3Grow>
+                    <section
+                        v-if="props.storage && (status === null ? !storageError : places.length > 0)"
+                        class="places"
+                        :aria-label="kt('accountStorage')"
+                    >
+                        <div class="sec-label">{{ kt('accountStorage') }}</div>
+                        <LoadSwap :ready="status !== null">
+                            <template #skeleton><SkeletonBlock kind="rows" :count="2" class="sk" /></template>
+                            <div v-for="p in places" :key="p.id" class="place">
+                                <Icon :name="p.icon" :size="20" class="pi" />
+                                <div class="pbody">
+                                    <div class="pname">
+                                        <span class="ellipsis">{{ p.name }}</span>
+                                        <span
+                                            v-if="p.favorite"
+                                            v-tip="kt('accountFavorite')"
+                                            class="fav"
+                                            role="img"
+                                            :aria-label="kt('accountFavorite')"
+                                            tabindex="0"
+                                        >
+                                            <Icon name="star" :size="16" filled />
+                                        </span>
+                                    </div>
+                                    <p v-if="p.error" class="small err">{{ p.error }}</p>
+                                    <template v-else>
+                                        <ProgressBar
+                                            v-if="p.share !== null"
+                                            :value="p.share"
+                                            :label="kt('accountSpaceOf', p.name)"
+                                            class="bar"
+                                            :class="{ full: p.share >= 0.9 }"
+                                        />
+                                        <p v-if="p.line" class="muted small">{{ p.line }}</p>
+                                    </template>
                                 </div>
-                                <p v-if="p.error" class="small err">{{ p.error }}</p>
-                                <template v-else>
-                                    <ProgressBar
-                                        v-if="p.share !== null"
-                                        :value="p.share"
-                                        :label="kt('accountSpaceOf', p.name)"
-                                        class="bar"
-                                        :class="{ full: p.share >= 0.9 }"
-                                    />
-                                    <p v-if="p.line" class="muted small">{{ p.line }}</p>
-                                </template>
                             </div>
-                        </div>
-                    </LoadSwap>
-                </section>
+                        </LoadSwap>
+                    </section>
+                </M3Grow>
 
                 <div class="acts">
                     <a
@@ -328,10 +335,6 @@ defineExpose({ show, hide });
 }
 .sk {
     padding: 0 8px;
-}
-.none {
-    margin: 0;
-    padding: 0 22px 8px;
 }
 .place {
     display: flex;
