@@ -52,6 +52,9 @@ const props = withDefaults(
         brand?: boolean | string;
         /** Keep the top bar even inside the Launcher: the app has its own things in it (slots) */
         topbar?: boolean;
+        /** Keep the wordmark inside the Launcher too: an app with an account menu (AccountMenu) in its
+         *  top bar, the exception to "no title in the Launcher" */
+        launcherBrand?: boolean;
         /** Offline as the app sees it (PoGo Utils: or its API unreachable); default: the browser's */
         offline?: boolean;
         /** Tooltip and label of the offline icon when it says more than "Offline" */
@@ -61,7 +64,15 @@ const props = withDefaults(
         /** Something covers the shell (Cadence's full player): no focus, no clicks behind it */
         covered?: boolean;
     }>(),
-    { brand: true, topbar: false, offline: undefined, offlineLabel: '', stickyTopbar: false, covered: false }
+    {
+        brand: true,
+        topbar: false,
+        launcherBrand: false,
+        offline: undefined,
+        offlineLabel: '',
+        stickyTopbar: false,
+        covered: false,
+    }
 );
 
 // Inside the Launcher (a frame: only it may frame the app), its own bar already names the app:
@@ -69,7 +80,7 @@ const props = withDefaults(
 const inLauncher = isFramed();
 const isOffline = computed(() => props.offline ?? !online.value);
 const brandText = computed(() => (typeof props.brand === 'string' ? props.brand : kitApp().brand));
-const showBrand = computed(() => props.brand !== false && !inLauncher);
+const showBrand = computed(() => props.brand !== false && (!inLauncher || props.launcherBrand));
 const showTopbar = computed(() => showBrand.value || isOffline.value || canInstall.value || props.topbar);
 
 const route = useRoute();
