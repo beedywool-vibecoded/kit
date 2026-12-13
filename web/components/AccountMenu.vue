@@ -277,6 +277,15 @@ defineExpose({ show, hide });
     border-radius: 50%;
     object-fit: cover;
 }
+/* In the bar: the picture nearly fills the 48 px target, with a 4 px ring around it (a 2 px gap, then
+   2 px of the primary colour), the way Google marks the account */
+.account .av {
+    width: 42px;
+    height: 42px;
+    border: none;
+    outline: 2px solid var(--primary);
+    outline-offset: 2px;
+}
 .av.ph {
     display: grid;
     place-items: center;
