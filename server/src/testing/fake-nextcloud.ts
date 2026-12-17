@@ -2,10 +2,10 @@
 // gives in place of the person), the current user (OCS), app password deletion, and a tiny WebDAV
 // (MKCOL, PUT, GET with Range, DELETE of files and folders, PROPFIND depth 1, and chunked upload v2
 // with its 5 MiB minimum and MOVE, as the media pipeline sends big files) checked against the app
-// password. `full` answers 507 to uploads, `down` 503 to everything; `requests` lists what reached it.
+// password. Files have an ETag, and If-Match / If-None-Match: * are honoured (412). `full` answers 507 to uploads, `down` 503 to everything; `requests` lists what reached it.
 // Nothing here reaches a real Nextcloud.
 import { createServer, type Server } from 'node:http';
-import { randomBytes } from 'node:crypto';
+import { createHash, randomBytes } from 'node:crypto';
 import type { AddressInfo } from 'node:net';
 
 export async function fakeNextcloud(
@@ -34,6 +34,11 @@ export async function fakeNextcloud(
     };
     const MIN = 5 * 1024 * 1024;
     let base = '';
+
+    const etag = (key: string) => {
+        const f = files.get(key);
+        return f ? `"${createHash('md5').update(f).digest('hex')}"` : '';
+    };
 
     const authed = (h: string | undefined) => {
         const [login, pass] = Buffer.from((h ?? '').replace(/^Basic /, ''), 'base64')
@@ -142,11 +147,14 @@ export async function fakeNextcloud(
                     return res.end();
                 case 'PUT':
                     if (state.full) return json(507, {});
+                    if (req.headers['if-match'] && req.headers['if-match'] !== etag(key)) return json(412, {});
+                    if (req.headers['if-none-match'] === '*' && files.has(key)) return json(412, {});
                     // Like Nextcloud: no folder is made on the way
                     if (!hasParent(key)) return json(404, {});
                     res.statusCode = files.has(key) ? 204 : 201;
                     files.set(key, body);
                     state.received.push(body);
+                    res.setHeader('ETag', etag(key));
                     return res.end();
                 case 'PROPFIND': {
                     // Depth 1: the folder, then what's directly in it
@@ -174,6 +182,7 @@ export async function fakeNextcloud(
                 case 'GET': {
                     const f = files.get(key);
                     if (!f) return json(404, {});
+                    res.setHeader('ETag', etag(key));
                     const m = /^bytes=(\d+)-(\d*)$/.exec(String(req.headers.range ?? ''));
                     if (!m) return res.end(f);
                     const end = m[2] ? Number(m[2]) : f.length - 1;

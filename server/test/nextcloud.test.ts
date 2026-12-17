@@ -158,6 +158,15 @@ test('WebDAV inside the app folder: folders, store, read a range, delete; ".." i
     assert.equal((await nextcloudFetch(owner, 'notes/hello world.txt', { method: 'DELETE' })).status, 204);
     assert.equal((await nextcloudFetch(owner, 'notes/hello world.txt')).status, 404);
     await assert.rejects(nextcloudFetch(owner, '../secret.txt'), /Invalid path/);
+    // A sibling app's folder, asked for by name; nothing above it
+    const sibling = (path: string, init = {}) => nextcloudFetch(owner, path, init, 5000, 'Carry');
+    assert.equal((await sibling('', { method: 'MKCOL' })).status, 201);
+    assert.equal((await sibling('a.json', { method: 'PUT', body: '1' })).status, 201);
+    const tag = (await sibling('a.json')).headers.get('etag')!;
+    assert.equal((await sibling('a.json', { method: 'PUT', body: '2', headers: { 'if-match': tag } })).status, 204);
+    assert.equal((await sibling('a.json', { method: 'PUT', body: '3', headers: { 'if-match': tag } })).status, 412);
+    await assert.rejects(nextcloudFetch(owner, 'x', {}, 5000, '..'), /Invalid path/);
+    await assert.rejects(nextcloudFetch(owner, 'x', {}, 5000, 'a/b'), /Invalid path/);
 });
 
 test('a revoked app password marks the connection broken', async () => {

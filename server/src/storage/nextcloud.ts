@@ -116,11 +116,13 @@ async function ncRequest(url: string, init: RequestInit = {}, timeout = 20_000):
 
 const basic = (c: Creds) => `Basic ${Buffer.from(`${c.login}:${c.password}`).toString('base64')}`;
 
-/** The WebDAV address of `path` inside the app's folder; each part is encoded, ".." is refused. */
-export function davUrl(server: string, userId: string, path = ''): string {
+/** The WebDAV address of `path` inside the app's folder (or `root`, another one at the top of the
+ *  person's files); each part is encoded, ".." is refused. */
+export function davUrl(server: string, userId: string, path = '', root = folder()): string {
     const parts = path.split('/').filter(Boolean);
-    if (parts.some((p) => p === '.' || p === '..')) throw fail(400, 'Invalid path.', 'nextcloud_path');
-    return [server, 'remote.php/dav/files', encodeURIComponent(userId), ...[folder(), ...parts].map(encodeURIComponent)]
+    if (!root || root.includes('/') || [root, ...parts].some((p) => p === '.' || p === '..'))
+        throw fail(400, 'Invalid path.', 'nextcloud_path');
+    return [server, 'remote.php/dav/files', encodeURIComponent(userId), ...[root, ...parts].map(encodeURIComponent)]
         .join('/')
         .concat(path.endsWith('/') || !parts.length ? '/' : '');
 }
@@ -337,22 +339,24 @@ async function authedRequest(owner: string, url: string, c: Creds, init: Request
 /**
  * A WebDAV call inside the app's folder with the account's app password, e.g.
  * nextcloudFetch(owner, 'notes/a.txt', { method: 'PUT', body }) or a GET with a Range header.
- * A 401 means the app password was revoked: the connection is marked broken.
+ * A 401 means the app password was revoked: the connection is marked broken. `root`: a sibling app's
+ * folder instead (Boxes reads the saves Carry keeps in `Carry`).
  */
 export async function nextcloudFetch(
     owner: string,
     path: string,
     init: RequestInit = {},
-    timeout = 60_000
+    timeout = 60_000,
+    root?: string
 ): Promise<Response> {
     const { r, c } = connection(owner);
-    return authedRequest(owner, davUrl(r.server, r.user_id, path), c, init, timeout);
+    return authedRequest(owner, davUrl(r.server, r.user_id, path, root), c, init, timeout);
 }
 
 /** The full WebDAV address of `path` in the app's folder (a MOVE's Destination header). */
-export function nextcloudDestination(owner: string, path: string): string {
+export function nextcloudDestination(owner: string, path: string, root?: string): string {
     const { r } = connection(owner);
-    return davUrl(r.server, r.user_id, path);
+    return davUrl(r.server, r.user_id, path, root);
 }
 
 /** Makes a folder inside the app's folder, each missing level in turn: WebDAV won't PUT a file into
