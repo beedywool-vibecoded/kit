@@ -217,9 +217,50 @@ function ratioOf(it: ViewerItem): number | null {
     if (it.width && it.height) return it.width / it.height;
     return ratios.get(it.src) ?? (it.poster ? (ratios.get(it.poster) ?? null) : null);
 }
+/** Full pictures that have faded in: what stood under them can go */
+const settled = reactive(new Set<string>());
+/** What loaded while a thumbnail was still flying: it waits for it to land */
+let landing: (() => void)[] = [];
+function whenLanded(run: () => void) {
+    if (flying.value && index.value !== null) landing.push(run);
+    else run();
+}
+/** The shape of an item turns out to be another (a square thumbnail, no size known): its box opens to it
+ *  from what showed, about the same middle, rather than jump there */
+function shape(key: string, ratio: number, box: HTMLElement | null) {
+    if (!Number.isFinite(ratio) || !ratio || ratios.has(key)) return;
+    const was = box?.classList.contains('sized') ? box.getBoundingClientRect() : null;
+    ratios.set(key, ratio);
+    if (!box || !was?.width || reducedMotion()) return;
+    void nextTick(() => {
+        const to = box.getBoundingClientRect();
+        if (!to.width || (Math.abs(to.width - was.width) < 2 && Math.abs(to.height - was.height) < 2)) return;
+        const k = Math.max(was.width / to.width, was.height / to.height);
+        const x = Math.max(0, (to.width - was.width / k) / 2);
+        const y = Math.max(0, (to.height - was.height / k) / 2);
+        const dy = was.top + was.height / 2 - to.top - to.height / 2;
+        animate(
+            box,
+            [
+                { transform: `translate(0, ${dy}px) scale(${k})`, clipPath: `inset(${y}px ${x}px)` },
+                { transform: 'none', clipPath: 'inset(0px 0px)' },
+            ],
+            'defaultEffects',
+            { fill: 'none' }
+        );
+    });
+}
 function measured(key: string, e: Event) {
     const im = e.target as HTMLImageElement;
-    if (im.naturalWidth && im.naturalHeight && !ratios.has(key)) ratios.set(key, im.naturalWidth / im.naturalHeight);
+    whenLanded(() => shape(key, im.naturalWidth / im.naturalHeight, im.closest<HTMLElement>('.box')));
+}
+/** The full picture is there: it fades in over the small one */
+function arrived(src: string, e: Event) {
+    measured(src, e);
+    whenLanded(() => {
+        loaded.add(src);
+        setTimeout(() => settled.add(src), 260);
+    });
 }
 function boxStyle(it: ViewerItem) {
     const r = ratioOf(it);
@@ -317,6 +358,10 @@ function fly(tile: HTMLImageElement, to: Box, ratio: number, opening: boolean): 
     const img = document.createElement('img');
     img.alt = '';
     img.src = tile.currentSrc || tile.src;
+    // A thumbnail of another shape (square): never stretched; going back, the full picture itself
+    const same = Math.abs(tile.naturalWidth / tile.naturalHeight / ratio - 1) < 0.03;
+    const full = item.value;
+    if (!opening && !same && full?.kind === 'image' && loaded.has(full.src)) img.src = full.src;
     Object.assign(img.style, {
         position: 'absolute',
         left: '0',
@@ -324,6 +369,7 @@ function fly(tile: HTMLImageElement, to: Box, ratio: number, opening: boolean): 
         width: `${to.w}px`,
         height: `${to.h}px`,
         maxWidth: 'none',
+        objectFit: 'cover',
         transformOrigin: '0 0',
         willChange: 'transform',
     });
@@ -386,10 +432,13 @@ async function flyIn(i: number) {
         await fadeViewer(true).catch(() => undefined);
         if (flight?.clone === null) stopFlight();
         flying.value = false;
+        for (const run of landing.splice(0)) run();
         return;
     }
     flying.value = true;
     hideCur.value = true;
+    // The tile's own shape, until the full picture says better: the box is where the thumbnail lands
+    if (!ratioOf(it)) ratios.set(it.poster!, tile.naturalWidth / tile.naturalHeight);
     await nextTick();
     const box = curBox();
     if (!box || index.value !== i) {
@@ -409,6 +458,7 @@ async function flyIn(i: number) {
     // Landed: the picture shows under the thumbnail, which fades away
     hideCur.value = false;
     flying.value = false;
+    for (const run of landing.splice(0)) run();
     await nextTick();
     const clone = mine?.clone;
     if (!clone || flight !== mine) return;
@@ -423,6 +473,7 @@ function flyOut(was: number, fs: boolean) {
     scrubAt.value = null;
     videoPlayer.value?.pause();
     stopFlight();
+    landing = [];
     flying.value = true;
     const it = props.items[was];
     const box = curBox();
@@ -487,7 +538,7 @@ const setPlayer = (n: number) => (r: unknown) => {
 };
 /** The video's own shape once known: its box fits it, so the controls sit on the picture */
 function videoSize(it: ViewerItem, w: number, h: number) {
-    if (!it.width && !ratios.has(it.src)) ratios.set(it.src, w / h);
+    if (!it.width) whenLanded(() => shape(it.src, w / h, it === item.value ? curBox() : null));
 }
 // Full screen: the bars show and hide with the player's controls
 let playerChrome = true;
@@ -578,16 +629,41 @@ watch(
 );
 
 let moving: Animation | null = null;
-/** The step under way, taken as done at once: a next one starts from there, none is lost */
-let land: (() => Promise<void>) | null = null;
+/** The step under way (`go`): where it lands */
+let step: { a: Animation; n: number; d: number } | null = null;
+/** The track caught mid-slide, by a finger or a next step: what it was going to is the current one at once,
+ *  and it stays where it shows. Its place then (px from rest) */
+function catchTrack(): number {
+    if (!moving || !track.value) return 0;
+    let x = new DOMMatrixReadOnly(getComputedStyle(track.value).transform).m41;
+    const s = step;
+    step = null;
+    if (s && s.a === moving) {
+        x += s.d * width();
+        selfMove = true;
+        index.value = s.n;
+    } else if (s === null && moving.effect?.getTiming().fill === 'forwards') {
+        // Going up or down to another post: let it end
+        moving.finish();
+        return 0;
+    }
+    const m = moving;
+    moving = null;
+    m.cancel();
+    setTrack(x);
+    return x;
+}
 const width = () => (stage.value?.clientWidth ?? window.innerWidth) + GAP;
 function setTrack(x: number, y = 0) {
     if (track.value) track.value.style.transform = x || y ? `translate3d(${x}px, ${y}px, 0)` : '';
 }
 /** Slides to the next (1) or previous (-1) item from where the track is (`from`, px). */
 async function go(d: number, from = 0) {
-    // (the page answers the index with its next update, not at once)
-    if (land) await land();
+    if (moving) {
+        from = catchTrack();
+        // (the page answers the index with its next update, not at once)
+        await nextTick();
+    }
     if (index.value === null || turning.value) return;
     // At a gallery's edge the first step only hints at the next (previous) post
     if (grouped.value && Math.abs(d) === 1) {
@@ -599,7 +675,6 @@ async function go(d: number, from = 0) {
         if (!canGo(d > 0 ? 1 : -1)) return;
         return turnPage(d > 0 ? 1 : -1, from);
     }
-    if (moving) moving.finish();
     videoPlayer.value?.pause();
     selfMove = true;
     const g = groupPos.value;
@@ -621,30 +696,31 @@ async function go(d: number, from = 0) {
         { fill: 'forwards' }
     );
     moving = a;
-    const arrive = async () => {
-        if (land !== arrive) return;
-        land = null;
-        if (moving === a) moving = null;
-        // The neighbour becomes the current one in the same frame as the track goes back: no flash
-        selfMove = true;
-        index.value = n;
-        await nextTick();
-        a.cancel();
-        // (another step may have begun meanwhile, from here)
-        if (!moving) setTrack(0);
-    };
-    land = arrive;
+    step = { a, n, d };
     try {
         await a.finished;
     } catch {
-        if (land === arrive) land = null;
         return;
     }
-    await arrive();
+    if (moving !== a) return;
+    moving = step = null;
+    // The neighbour becomes the current one in the same frame as the track goes back: no flash
+    selfMove = true;
+    index.value = n;
+    await nextTick();
+    a.cancel();
+    // (another step or a finger may have begun meanwhile, from here)
+    if (!moving && !drag) setTrack(0);
+}
+/** Whatever moves the track is over, at once */
+function restTrack() {
+    if (!moving) return;
+    catchTrack();
+    setTrack(0);
 }
 /** Past the end of the page: slides to the page slide and asks for that page. */
 async function turnPage(d: 1 | -1, from = 0) {
-    if (moving) moving.finish();
+    restTrack();
     videoPlayer.value?.pause();
     turnLabel.value = (d > 0 ? props.pageNext : props.pagePrev) ?? '';
     turning.value = d;
@@ -673,7 +749,7 @@ function jumpPost(dir: 1 | -1): boolean {
     const s = decide(dir, 'y');
     if (s.kind !== 'move' || index.value === null || turning.value) return false;
     void (async () => {
-        if (moving) moving.finish();
+        restTrack();
         videoPlayer.value?.pause();
         if (stage.value) stage.value.style.opacity = '';
         const t = track.value;
@@ -834,14 +910,20 @@ const zoom = reactive({ s: 1, x: 0, y: 0 });
 const zoomStyle = computed(() =>
     zoom.s === 1 && !zoom.x && !zoom.y ? {} : { transform: `translate(${zoom.x}px, ${zoom.y}px) scale(${zoom.s})` }
 );
+/** How far a zoomed picture may go along one side: `size` its length there, `room` the screen's, `rest` its
+ *  middle at rest from the screen's. Its edges never come inside the screen once it fills it */
+function reach(at: number, size: number, room: number, rest: number): number {
+    const m = Math.max(0, (size - room) / 2);
+    return Math.min(Math.max(m, rest - m), Math.max(Math.min(-m, rest + m), rest + at)) - rest;
+}
 function clampZoom() {
-    const s = stage.value;
-    if (!s) return;
+    const st = stage.value?.getBoundingClientRect();
+    const b = curBox();
+    if (!st || !b) return;
     zoom.s = Math.min(5, Math.max(1, zoom.s));
-    const mx = ((zoom.s - 1) * s.clientWidth) / 2;
-    const my = ((zoom.s - 1) * s.clientHeight) / 2;
-    zoom.x = Math.min(mx, Math.max(-mx, zoom.x));
-    zoom.y = Math.min(my, Math.max(-my, zoom.y));
+    const m = boxMid();
+    zoom.x = reach(zoom.x, zoom.s * b.offsetWidth, st.width, m.x - st.left - st.width / 2);
+    zoom.y = reach(zoom.y, zoom.s * b.offsetHeight, st.height, m.y - st.top - st.height / 2);
 }
 /** A double tap fills the screen with the picture (at least 2×, at most 3.5×) */
 function fillZoom(): number {
@@ -851,14 +933,19 @@ function fillZoom(): number {
     const f = Math.max(st.clientWidth / b.offsetWidth, st.clientHeight / b.offsetHeight);
     return Math.min(3.5, Math.max(2, f));
 }
+/** The middle of the picture's place, which the zoom grows from */
+function boxMid() {
+    const r = (curBox() ?? stage.value!).getBoundingClientRect();
+    return { x: r.left + r.width / 2, y: r.top + r.height / 2 };
+}
 const zoomAnimating = ref(false);
 function zoomTo(s: number, px: number, py: number) {
     const st = stage.value;
     if (!st) return;
-    const r = st.getBoundingClientRect();
+    const m = boxMid();
     // Keeps the point tapped under the finger
-    const cx = px - r.left - r.width / 2;
-    const cy = py - r.top - r.height / 2;
+    const cx = px - m.x;
+    const cy = py - m.y;
     const k = s / zoom.s;
     zoomAnimating.value = !reducedMotion();
     zoom.x = cx - (cx - zoom.x) * k;
@@ -1147,6 +1234,8 @@ let drag: {
     zy: number;
     skip: boolean;
     onPlayer: boolean;
+    /** where the track was caught, mid-slide (px from rest) */
+    base: number;
 } | null = null;
 let pinch: { d: number; s: number; mx: number; my: number; zx: number; zy: number } | null = null;
 let lastTap = 0;
@@ -1168,7 +1257,7 @@ function down(e: PointerEvent) {
             zx: zoom.x,
             zy: zoom.y,
         };
-        if (drag?.axis === 'x') settle(0);
+        if (drag?.axis === 'x' || drag?.base) settle(0);
         drag = null;
         return;
     }
@@ -1190,13 +1279,11 @@ function down(e: PointerEvent) {
         zy: zoom.y,
         skip: false,
         onPlayer,
+        // Caught mid-slide: it goes on from where it shows, under the finger
+        base: catchTrack(),
     };
     // A drag started while the edge hint shows confirms it, however long the finger takes
     if (grouped.value) keepHint();
-    if (moving && drag.axis === null) {
-        // Caught mid-slide: let it finish where it was going
-        moving.finish();
-    }
 }
 function move(e: PointerEvent) {
     if (!pointers.has(e.pointerId)) return;
@@ -1206,9 +1293,9 @@ function move(e: PointerEvent) {
         const s = Math.min(5, Math.max(1, (pinch.s * Math.hypot(a.x - b.x, a.y - b.y)) / pinch.d));
         // The controls leave the picture alone
         if (s > 1.05) chrome.value = false;
-        const st = stage.value!.getBoundingClientRect();
-        const cx = pinch.mx - st.left - st.width / 2;
-        const cy = pinch.my - st.top - st.height / 2;
+        const m = boxMid();
+        const cx = pinch.mx - m.x;
+        const cy = pinch.my - m.y;
         const k = s / pinch.s;
         zoom.s = s;
         zoom.x = cx - (cx - pinch.zx) * k + ((a.x + b.x) / 2 - pinch.mx);
@@ -1242,15 +1329,15 @@ function move(e: PointerEvent) {
         // Towards a gallery's edge: it resists and the next (previous) post peeks in with the finger
         const toward: 1 | -1 = dx < 0 ? 1 : -1;
         const hinting = grouped.value && decide(toward, 'x').kind === 'hint';
-        const x = edge || hinting ? rubberBand(dx, width()) : dx;
+        const x = d.base + (edge || hinting ? rubberBand(dx, width()) : dx);
         setTrack(x);
         if (grouped.value) dotsDrag.value = -x / width();
         if (grouped.value) setPull(toward, hinting ? Math.abs(dx) / (width() * 0.25) : null);
     } else if (d.axis === 'y' && dy < 0 && canPullUp()) {
         // Up: it brings the details
-        setTrack(0, rubberBand(dy, 260));
+        setTrack(d.base, rubberBand(dy, 260));
     } else if (d.axis === 'y' && dy > 0) {
-        setTrack(0, dy * 0.6);
+        setTrack(d.base, dy * 0.6);
         if (stage.value) stage.value.style.opacity = String(Math.max(0.4, 1 - dy / 600));
     }
 }
@@ -1278,11 +1365,14 @@ function up(e: PointerEvent) {
     const dy = e.clientY - d.y;
     if (grouped.value) setPull(1, null);
     const moved = Math.hypot(dx, dy) > 10;
+    // Only held, or let go before it was a swipe: on to rest from there
+    if (d.base && (!moved || !d.axis)) settle(d.base);
+    if (moved && !d.axis) return;
     if (!moved && d.onPlayer && videoPlayer.value) return videoPlayer.value.tap(e);
     if (!moved) return tap(e);
     if (zoom.s > 1 || e.pointerType === 'mouse') return;
     if (d.axis === 'y' && dy < 0 && canPullUp()) {
-        settle(0, rubberBand(dy, 260));
+        settle(d.base, rubberBand(dy, 260));
         if (Math.abs(dy) > 60 || Math.abs(d.vy) > 0.4) void showDetails(true);
         return;
     }
@@ -1299,7 +1389,11 @@ function up(e: PointerEvent) {
         hasNext: canGo(1),
     });
     const tx =
-        d.axis === 'x' ? (track.value ? new DOMMatrixReadOnly(getComputedStyle(track.value).transform).m41 : dx) : 0;
+        d.axis === 'x' || d.base
+            ? track.value
+                ? new DOMMatrixReadOnly(getComputedStyle(track.value).transform).m41
+                : dx
+            : 0;
     if (result === 'next') void go(1, tx);
     else if (result === 'prev') void go(-1, tx);
     else if (result === 'close') close();
@@ -1409,7 +1503,7 @@ function scrub(n: number | null) {
 }
 async function pick(n: number) {
     const scrubbed = scrubAt.value !== null;
-    if (moving) moving.finish();
+    restTrack();
     if (n !== index.value) {
         selfMove = scrubbed;
         index.value = n;
@@ -1441,8 +1535,8 @@ function lift(it: ViewerItem, n: number): string {
     return `${Math.round(Math.max(0, (stripFor(n) ? 212 : 144) - gap - up))}px`;
 }
 /** On a phone a picture stands in the middle of what the bars leave, not of the screen, as far up as it can
- *  go without leaving it; with the bars gone, or zoomed, in the middle of the screen (.midway) */
-const midway = computed(() => !wide.value && !fold.value && !fullscreen.value && chrome.value && zoom.s === 1);
+ *  go without leaving it (.midway). It stays there when they hide: it moves only when you move it */
+const midway = computed(() => !wide.value && !fold.value && !fullscreen.value);
 /** What an item's controls take there, over their distance from the bottom edge */
 const underOf = (it: ViewerItem | undefined, n: number) =>
     (dockOn.value ? 68 : 0) +
@@ -1613,9 +1707,8 @@ const progressValue = computed(() =>
                             <div class="zoomer" :class="{ eased: zoomAnimating }" :style="n === shown ? zoomStyle : {}">
                                 <template v-if="items[n]!.kind === 'image'">
                                     <img
-                                        v-if="items[n]!.poster && (scrubAt !== null || !loaded.has(items[n]!.src))"
+                                        v-if="items[n]!.poster && (scrubAt !== null || !settled.has(items[n]!.src))"
                                         class="pic low"
-                                        :class="{ sharp: scrubAt !== null }"
                                         :src="items[n]!.poster"
                                         alt=""
                                         draggable="false"
@@ -1629,7 +1722,7 @@ const progressValue = computed(() =>
                                         :src="items[n]!.src"
                                         :alt="items[n]!.title ?? ''"
                                         draggable="false"
-                                        @load="(measured(items[n]!.src, $event), loaded.add(items[n]!.src))"
+                                        @load="arrived(items[n]!.src, $event)"
                                     />
                                     <span
                                         v-if="!items[n]!.src || (!items[n]!.poster && !loaded.has(items[n]!.src))"
@@ -2065,8 +2158,9 @@ const progressValue = computed(() =>
 }
 /* A phone: midway between the bars (56 px of them at the top, --under and its margin at the bottom), never past
    the top of the screen */
-.box.sized {
-    transition: translate 0.3s var(--ease-decel);
+.midway .box:not(.sized) {
+    translate: 0
+        calc((56px + env(safe-area-inset-top) - var(--under) - max(16px, env(safe-area-inset-bottom) + 8px)) / 2);
 }
 .midway .box.sized {
     translate: 0
@@ -2106,13 +2200,6 @@ const progressValue = computed(() =>
 }
 .viewer.flying .pic {
     dynamic-range-limit: standard;
-}
-.pic.low {
-    filter: blur(6px);
-}
-.box.sized .pic.low {
-    /* Blur bleeds past the edges: clipped to the box */
-    clip-path: inset(0);
 }
 .vid {
     background: var(--stage);
@@ -2485,9 +2572,6 @@ const progressValue = computed(() =>
         font-size: 0;
     }
 }
-.pic.low.sharp {
-    filter: none;
-}
 @media (prefers-reduced-motion: reduce) {
     .viewer[open] {
         animation: none;
@@ -2496,7 +2580,6 @@ const progressValue = computed(() =>
     .bar,
     .floor,
     .dim,
-    .box.sized,
     .zoomer.eased,
     .progress > span {
         transition: none;

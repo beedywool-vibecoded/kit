@@ -343,8 +343,9 @@ least 4/5 as wide as tall (an open foldable ≈ 0.83–1.2, a tablet or phone on
 the picture on one side, the details or tools on the other. Settings → Appearance shows
 `SideBySideSetting` (Automatic / Always from 600 px / Never below 1100 px), kept per device.
 
-**On a phone the picture stands midway between the viewer's bars**, not in the middle of the screen; once
-the bars are gone (a tap, a zoom) it glides to the middle of the screen.
+**On a phone the picture stands midway between the viewer's bars**, not in the middle of the screen; and
+it stays there when they hide. Its place is known before it loads (the tile's shape); a full picture of
+another shape opens from what showed, over it. A swipe caught mid-slide goes on from where it shows.
 
 **Albums** (`CoverWall` of `CoverCard`, `CoverHero`): a wall of covers, the newest large, the name and what it
 holds over each; the album's page starts with its cover (edge to edge at the top of a phone, a wide card on a
