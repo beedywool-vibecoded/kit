@@ -13,6 +13,8 @@ import SideBySideSetting from '@beedywool/kit/components/SideBySideSetting.vue';
 import UploadQueueList, { type QueueRow } from '@beedywool/kit/components/UploadQueueList.vue';
 import { glyphStickers } from '@beedywool/kit/lib/editorStickers';
 import { toast } from '@beedywool/kit/lib/ui';
+import SwitchRow from '@beedywool/kit/components/SwitchRow.vue';
+import { edge } from '../edge';
 
 const route = useRoute();
 const ITEMS: (ViewerItem & { place: string; taken: string })[] = [
@@ -127,6 +129,7 @@ const cancel = (j: QueueRow) => (jobs.value = jobs.value.filter((x) => x !== j))
                         A tile flies into the viewer; swipe, zoom, full screen. The details go beside the picture on a
                         wide screen or an open foldable. Edit opens the editor.
                     </p>
+                    <SwitchRow v-model="edge" label="Edge to edge" />
                     <div class="tiles">
                         <button
                             v-for="(it, i) in ITEMS"
@@ -182,10 +185,29 @@ const cancel = (j: QueueRow) => (jobs.value = jobs.value.filter((x) => x !== j))
             </div>
         </div>
 
-        <MediaViewer v-model:index="index" :items="ITEMS" side>
+        <MediaViewer v-model:index="index" :items="ITEMS" side :edge="edge">
+            <template v-if="edge" #title="{ index: i }">
+                <span>{{ ITEMS[i ?? 0]?.taken }}</span>
+                <span class="small">{{ ITEMS[i ?? 0]?.place }}</span>
+            </template>
+            <template #dock="{ item, detailsOpen, toggleDetails }">
+                <button
+                    v-tip="'Details'"
+                    type="button"
+                    class="icon-btn st"
+                    aria-label="Details"
+                    :aria-expanded="detailsOpen"
+                    @click="toggleDetails"
+                >
+                    <Icon name="info" />
+                </button>
+                <button v-if="item" type="button" class="btn btn-filled st" @click="edit(item)">
+                    <Icon name="edit" /> Edit
+                </button>
+            </template>
             <template #actions="{ item }">
                 <button
-                    v-if="item"
+                    v-if="item && !edge"
                     v-tip="'Edit'"
                     type="button"
                     class="icon-btn st"
@@ -216,6 +238,7 @@ const cancel = (j: QueueRow) => (jobs.value = jobs.value.filter((x) => x !== j))
                 :duration="10"
                 :stickers="STICKERS"
                 :actions="ACTIONS"
+                :edge="edge"
                 @save="save"
                 @close="editing = null"
             />

@@ -361,6 +361,8 @@ const texts = {
     mvNextPage: 'Next page' as Text,
     mvLoadingPage: 'Loading the page' as Text,
     mvEnd: 'End' as Text,
+    mvStrip: 'Neighbours' as Text,
+    mvActions: 'Actions' as Text,
     mvVideo: 'Video' as Text,
     mvVideoNamed: fn((title) => `Video: ${title}`),
     mvDragToResize: 'Drag to resize' as Text,

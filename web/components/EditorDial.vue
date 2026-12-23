@@ -6,9 +6,10 @@
 // the keys step it (arrows, Page Up/Down by a tenth, Home/End), a double tap or the reset button
 // puts it back to rest. `update:modelValue` all along, `change` once let go (one undo step); `hold`
 // while a drag or the wheel moves it (what follows it stays live then, no settling motion).
-import { computed, onBeforeUnmount, ref, watch } from 'vue';
+import { computed, inject, onBeforeUnmount, ref, watch } from 'vue';
 import Icon from './Icon.vue';
 import { dialRest, dialScale, dragDial, keyDial, MAJOR_EVERY, niceTick, TICK_PX } from '../lib/editorScrub';
+import { READOUT } from '../lib/editorTheme';
 import { kt } from '../lib/kitText';
 
 const model = defineModel<number>({ required: true });
@@ -28,6 +29,9 @@ const props = withDefaults(
     { min: 0, max: 100, step: 1, format: (v: number) => String(Math.round(v)), tick: 0, resettable: true }
 );
 const emit = defineEmits<{ change: [v: number]; hold: [on: boolean] }>();
+
+// Edge to edge, the name and the number stand large over the picture (MediaEditor's `edge`)
+const readout = inject(READOUT, null);
 
 const tickSize = computed(() => props.tick || niceTick(props.min, props.max));
 const scale = computed(() => dialScale(props.min, props.max, tickSize.value));
@@ -127,7 +131,12 @@ onBeforeUnmount(() => {
 
 <template>
     <div class="dial-wrap">
-        <div class="head">
+        <Teleport v-if="readout" :to="readout">
+            <span class="big" :class="{ rest: atRest }" aria-hidden="true"
+                ><span class="big-num">{{ format(model) }}</span><span class="big-name">{{ label }}</span></span
+            >
+        </Teleport>
+        <div v-else class="head">
             <span class="mid"
                 ><span class="name">{{ label }}</span
                 ><span class="num" :class="{ moved: !atRest }">{{ format(model) }}</span></span
@@ -173,6 +182,19 @@ onBeforeUnmount(() => {
             </div>
             <span class="needle" aria-hidden="true" />
         </div>
+        <button
+            v-if="readout && resettable"
+            v-tip="kt('edReset')"
+            type="button"
+            class="ed-ib small-ib st reset over"
+            :class="{ hide: atRest }"
+            :aria-label="kt('edResetWhat', label.toLowerCase())"
+            :tabindex="atRest ? -1 : 0"
+            :aria-hidden="atRest"
+            @click="reset"
+        >
+            <Icon name="reset" :size="18" />
+        </button>
     </div>
 </template>
 
@@ -182,6 +204,42 @@ onBeforeUnmount(() => {
     flex-direction: column;
     gap: 2px;
     min-width: 0;
+}
+/* Over the picture: the number large, its name under it */
+.big {
+    position: absolute;
+    inset: auto 0 0;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 2px;
+    color: var(--on-stage);
+    text-shadow: 0 1px 10px rgb(0 0 0 / 0.55);
+    animation: big-in 0.25s var(--ease) both;
+}
+.big-num {
+    font-size: 44px;
+    font-weight: 500;
+    line-height: 1;
+    font-variant-numeric: tabular-nums;
+}
+.big-name {
+    font-size: 14px;
+    font-weight: 600;
+}
+@keyframes big-in {
+    from {
+        opacity: 0;
+        translate: 0 6px;
+    }
+}
+.dial-wrap:has(.over) {
+    position: relative;
+}
+.reset.over {
+    position: absolute;
+    right: 0;
+    top: 4px;
 }
 /* The name and the number, centred over the needle; the reset button on the right doesn't move them */
 .head {

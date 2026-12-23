@@ -17,7 +17,7 @@
 // a video is previewed here (each frame drawn with the crop and colours) and made by the app's server
 // (Frames: lib/editorVideo.ts' request, an ffmpeg job). Teleport it to the body (out of a viewer's
 // bar) and mount it while open: it opens on mount and says `close` when done.
-import { computed, nextTick, onBeforeUnmount, onMounted, ref, shallowRef, watch } from 'vue';
+import { computed, nextTick, onBeforeUnmount, onMounted, provide, reactive, ref, shallowRef, watch } from 'vue';
 import Icon, { type IconName } from './Icon.vue';
 import ShapeLoader from './ShapeLoader.vue';
 import EditorStage from './EditorStage.vue';
@@ -31,15 +31,16 @@ import TrimPanel from './EditorTrimPanel.vue';
 import { createSession, provideSession, type Session, type Tool } from '../lib/editorSession';
 import './mediaEditor.css';
 import { lockScroll, unlockScroll } from '../lib/scrollLock';
-import { animate, reducedMotion } from '../lib/motion';
+import { animate, reducedMotion, springAt } from '../lib/motion';
 import { confirmAction } from '../lib/confirm';
 import { toastError } from '../lib/ui';
 import { kt } from '../lib/kitText';
-import { outputSize, type Size } from '../lib/editorGeometry';
+import { cropOf, outputSize, type Size } from '../lib/editorGeometry';
 import { editedName, limitSize, outputType, type Pt } from '../lib/editorModel';
 import { exportPicture, fontsReady, forgetColors, loadPicture, workingCopy, type Loaded } from '../lib/editorRender';
 import { setActiveStickers, type StickerSet } from '../lib/editorStickers';
-import { darkRoles } from '../lib/editorTheme';
+import { darkRoles, READOUT } from '../lib/editorTheme';
+import { usePillGlide } from '../lib/pillGlide';
 import { useSideBySide, useViewport } from '../lib/sideBySide';
 import { foldVars } from '../lib/fold';
 
@@ -89,6 +90,9 @@ const props = withDefaults(
         actions?: EditorAction[];
         /** runs before the file loads (Frames asks its server what may be done); a throw shows its message */
         prepare?: () => Promise<void>;
+        /** edge to edge: the picture on the whole screen, the tools in a floating card over it (stacked
+         *  only: beside the picture on a wide screen, and on a fold, nothing changes) */
+        edge?: boolean;
     }>(),
     {
         kind: 'image',
@@ -101,6 +105,7 @@ const props = withDefaults(
         saveReady: true,
         actions: () => [],
         prepare: undefined,
+        edge: false,
     }
 );
 const emit = defineEmits<{ save: [ctx: EditorContext]; close: [] }>();
@@ -121,6 +126,72 @@ const viewport = useViewport();
 const fold = computed(() => {
     const f = viewport.value.fold;
     return f && (f.dir === 'x') === side.value ? f : null;
+});
+
+// ---- Edge to edge: the picture on the whole screen, the card of tools floating over it ----
+const edgeOn = computed(() => props.edge && !side.value && !fold.value);
+const dockEl = ref<HTMLElement>();
+const barBox = ref<HTMLElement>();
+const tabsEl = ref<HTMLElement>();
+const pillEl = ref<HTMLElement>();
+const readoutEl = ref<HTMLElement | null>(null);
+// Adjust and Filters: nothing to aim at on the picture, so the number can stand on it
+const looking = computed(() => s.tool === 'adjust' || s.tool === 'filters');
+provide(
+    READOUT,
+    computed(() => (edgeOn.value && looking.value ? readoutEl.value : null))
+);
+usePillGlide(tabsEl, pillEl, { items: '.tab', active: '.tab.on', on: () => edgeOn.value }, () => [
+    s.tool,
+    edgeOn.value,
+]);
+/** What the bar and the card lie over at the top and the bottom of the screen, the card as it glides */
+const over = reactive({ top: 0, bottom: 0 });
+let overRo: ResizeObserver | null = null;
+function measureOver() {
+    const d = dockEl.value;
+    const b = barBox.value;
+    if (d) over.bottom = Math.max(0, window.innerHeight - d.offsetTop);
+    if (b) over.top = b.offsetTop + b.offsetHeight + 8;
+}
+onMounted(() => {
+    overRo = new ResizeObserver(measureOver);
+    if (dockEl.value) overRo.observe(dockEl.value);
+    if (barBox.value) overRo.observe(barBox.value);
+});
+onBeforeUnmount(() => overRo?.disconnect());
+// How far a tall picture may go on under the bar and the card: all the way while its light and colours
+// change, never while something on it is aimed at (its corners, a caption). It glides between the two.
+const under = ref(0);
+let underRaf = 0;
+watch(
+    looking,
+    (on) => {
+        const from = under.value;
+        const to = on ? 1 : 0;
+        cancelAnimationFrame(underRaf);
+        if (reducedMotion()) return void (under.value = to);
+        const t0 = performance.now();
+        const step = (t: number) => {
+            const k = springAt('slowEffects', Math.max(0, t - t0));
+            under.value = from + (to - from) * k;
+            if (k < 1) underRaf = requestAnimationFrame(step);
+        };
+        underRaf = requestAnimationFrame(step);
+    },
+    { immediate: true }
+);
+onBeforeUnmount(() => cancelAnimationFrame(underRaf));
+/** The room left around the picture: the bar and the card, less what a tall picture takes of them */
+const room = computed(() => {
+    if (!edgeOn.value) return { top: 0, bottom: 0 };
+    const { w, h } = viewport.value;
+    const c = cropOf(s.src, s.state.geometry);
+    const spare = Math.max(0, h - (c.h / Math.max(1, c.w)) * w);
+    const bottom = Math.min(over.bottom, Math.max(0, spare - over.top));
+    const top = Math.min(over.top, spare);
+    const u = under.value;
+    return { top: over.top + (top - over.top) * u, bottom: over.bottom + (bottom - over.bottom) * u };
 });
 
 // ---- The file ----
@@ -435,6 +506,7 @@ const menu = computed<SaveItem[]>(() => [
 const covered = computed(() => {
     const f = fold.value;
     const v = viewport.value;
+    if (edgeOn.value) return { right: 0, bottom: room.value.bottom };
     if (f?.dir === 'x') return { right: Math.max(0, v.w - (f.a.x + f.a.width)), bottom: 0 };
     if (f?.dir === 'y') return { right: 0, bottom: 0 };
     return side.value ? { right: 344 + 16, bottom: 0 } : { right: 0, bottom: 28 };
@@ -474,14 +546,25 @@ defineExpose({ session: s });
         ref="dlg"
         data-no-float
         class="editor"
-        :class="{ shown, side, 'fold-x': fold?.dir === 'x', 'fold-y': fold?.dir === 'y' }"
+        :class="{ shown, side, edge: edgeOn, 'fold-x': fold?.dir === 'x', 'fold-y': fold?.dir === 'y' }"
         :style="rootStyle"
         :aria-label="title"
         @cancel="onCancel"
         @keydown="onKey"
     >
-        <header class="bar">
-            <button type="button" class="btn btn-text st cancel" :disabled="saving" @click="tryClose">
+        <header ref="barBox" class="bar">
+            <button
+                v-if="edgeOn"
+                v-tip="kt('cancel')"
+                type="button"
+                class="ed-ib st glass"
+                :aria-label="kt('cancel')"
+                :disabled="saving"
+                @click="tryClose"
+            >
+                <Icon name="close" />
+            </button>
+            <button v-else type="button" class="btn btn-text st cancel" :disabled="saving" @click="tryClose">
                 {{ kt('cancel') }}
             </button>
             <!-- Always in its place (shown or not), so nothing in the bar moves when the tool changes -->
@@ -498,26 +581,28 @@ defineExpose({ session: s });
                 <Icon :name="playing ? 'pause' : 'play'" filled />
             </button>
             <span class="grow" />
-            <button
-                v-tip="kt('edUndoKeys')"
-                type="button"
-                class="ed-ib st"
-                :aria-label="kt('edUndo')"
-                :disabled="!s.canUndo || saving"
-                @click="s.undo()"
-            >
-                <Icon name="undo" />
-            </button>
-            <button
-                v-tip="kt('edRedoKeys')"
-                type="button"
-                class="ed-ib st"
-                :aria-label="kt('edRedo')"
-                :disabled="!s.canRedo || saving"
-                @click="s.redo()"
-            >
-                <Icon name="redo" />
-            </button>
+            <span class="steps">
+                <button
+                    v-tip="kt('edUndoKeys')"
+                    type="button"
+                    class="ed-ib st"
+                    :aria-label="kt('edUndo')"
+                    :disabled="!s.canUndo || saving"
+                    @click="s.undo()"
+                >
+                    <Icon name="undo" />
+                </button>
+                <button
+                    v-tip="kt('edRedoKeys')"
+                    type="button"
+                    class="ed-ib st"
+                    :aria-label="kt('edRedo')"
+                    :disabled="!s.canRedo || saving"
+                    @click="s.redo()"
+                >
+                    <Icon name="redo" />
+                </button>
+            </span>
             <EditorSave
                 class="save"
                 :label="saveLabel ?? kt('edSave')"
@@ -528,7 +613,13 @@ defineExpose({ session: s });
         </header>
 
         <div class="view">
-            <EditorStage ref="stageRef" class="stage" :busy="saving" :covered="covered">
+            <EditorStage
+                ref="stageRef"
+                class="stage"
+                :busy="saving"
+                :covered="covered"
+                :style="edgeOn ? { marginTop: `${room.top}px` } : undefined"
+            >
                 <div v-if="failed" class="failed">
                     <Icon name="error" :size="28" />
                     <p>{{ failed }}</p>
@@ -557,7 +648,8 @@ defineExpose({ session: s });
             @seeked="now = videoEl?.currentTime ?? 0"
         />
 
-        <div class="dock">
+        <div v-show="edgeOn" ref="readoutEl" class="readout" :style="{ bottom: `${over.bottom + 12}px` }" />
+        <div ref="dockEl" class="dock">
             <section id="ed-panel" ref="panelEl" class="panel" role="tabpanel" :aria-label="toolLabel">
                 <Transition name="swap" mode="out-in" @before-leave="panelBeforeLeave" @enter="panelEnter">
                     <ElementProps v-if="showProps" :key="`p${s.selectedId}`" ref="propsRef" />
@@ -577,7 +669,8 @@ defineExpose({ session: s });
                     <MarkupPanel v-else-if="s.tool === 'markup'" key="markup" :centre="centre" @added="added" />
                 </Transition>
             </section>
-            <nav class="tabs" role="tablist" :aria-label="kt('edTools')" @keydown="tabKey">
+            <nav ref="tabsEl" class="tabs" role="tablist" :aria-label="kt('edTools')" @keydown="tabKey">
+                <span v-if="edgeOn" ref="pillEl" class="glider" aria-hidden="true" />
                 <button
                     v-for="t in TOOLS"
                     :key="t.id"
@@ -587,6 +680,7 @@ defineExpose({ session: s });
                     :class="{ on: s.tool === t.id }"
                     :aria-selected="s.tool === t.id"
                     aria-controls="ed-panel"
+                    :aria-label="edgeOn ? t.label : undefined"
                     :tabindex="s.tool === t.id ? 0 : -1"
                     :disabled="!s.source || saving"
                     @click="pickTool(t.id)"
@@ -866,6 +960,127 @@ defineExpose({ session: s });
 .tab:disabled {
     opacity: 0.38;
     cursor: default;
+}
+.steps {
+    display: flex;
+}
+/* ---- Edge to edge (`edge`, stacked) ----
+   The picture over the whole screen, under round buttons at the top and one floating card of tools,
+   16 px from the edges; a dial's number stands large over the picture. */
+.editor.edge {
+    grid-template-rows: auto minmax(0, 1fr) auto;
+    grid-template-areas: 'bar' '.' 'dock';
+}
+.edge .view {
+    grid-area: 1 / 1 / -1 / -1;
+    margin: 0;
+}
+/* Its top edge follows the bar: a picture zoomed past it still shows, under the bar */
+.edge .stage {
+    overflow: visible;
+}
+.edge .bar {
+    position: relative;
+    z-index: 2;
+    gap: 8px;
+    height: 44px;
+    padding: calc(12px + env(safe-area-inset-top)) 12px 0;
+    pointer-events: none;
+}
+.edge .bar > :not(.grow) {
+    pointer-events: auto;
+}
+.edge .bar .ed-ib {
+    width: 44px;
+    height: 44px;
+    border-radius: 22px;
+}
+.edge .glass,
+.edge .steps,
+.edge .bar-play,
+.edge .dock {
+    background: color-mix(in srgb, var(--sc) 84%, transparent);
+}
+.edge .steps {
+    border-radius: 22px;
+}
+.edge .save {
+    margin-left: 0;
+}
+.edge .save :deep(.main),
+.edge .save :deep(.more) {
+    height: 44px;
+}
+.edge .save :deep(.main) {
+    border-radius: 22px 6px 6px 22px;
+}
+.edge .save :deep(.more) {
+    border-radius: 6px 22px 22px 6px;
+}
+.edge .save :deep(.more.open) {
+    border-radius: 22px;
+}
+.readout {
+    position: absolute;
+    z-index: 1;
+    left: 16px;
+    right: 16px;
+    height: 0;
+    pointer-events: none;
+}
+.edge .dock {
+    width: calc(100% - 32px);
+    max-width: 480px;
+    margin: 0 auto max(16px, calc(env(safe-area-inset-bottom) + 8px));
+    border-radius: 34px;
+    overflow: hidden;
+}
+.edge .panel {
+    padding: 12px 16px 8px;
+}
+.edge .tabs {
+    position: relative;
+    justify-content: space-between;
+    margin: 0 16px;
+    padding: 10px 0;
+    border-top: 1px solid color-mix(in srgb, var(--on-surface) 14%, transparent);
+}
+.glider {
+    position: absolute;
+    inset: 0;
+    background: var(--primary);
+    pointer-events: none;
+}
+.edge .tab {
+    position: relative;
+    flex: none;
+    flex-direction: row;
+    gap: 0;
+    min-width: 52px;
+    max-width: none;
+    height: 48px;
+    padding: 0;
+    border-radius: 24px;
+    color: var(--on-surface);
+    font-size: 14px;
+}
+.edge .tab.on {
+    gap: 8px;
+    padding: 0 22px 0 18px;
+    background: none;
+    color: var(--on-primary);
+}
+.edge .tab > span {
+    display: none;
+}
+.edge .tab.on > span {
+    display: inline;
+    animation: tab-in 0.25s var(--ease) both;
+}
+@keyframes tab-in {
+    from {
+        opacity: 0;
+    }
 }
 .swap-enter-active {
     transition:

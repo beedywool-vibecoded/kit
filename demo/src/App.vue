@@ -8,6 +8,7 @@ import { appLocked } from '@beedywool/kit/lib/applock';
 import { pageLeft } from '@beedywool/kit/lib/pageLeave';
 import { pageKey } from '@beedywool/kit/lib/settingsTabs';
 import { useRoute } from 'vue-router';
+import { edge } from './edge';
 
 const route = useRoute();
 const NAV: NavItem[] = [
@@ -19,7 +20,7 @@ const NAV: NavItem[] = [
 
 <template>
     <AppLockScreen v-if="appLocked" />
-    <AppShell v-else :nav="NAV">
+    <AppShell v-else :nav="NAV" :floating-bar="edge">
         <RouterView v-slot="{ Component }">
             <Transition name="page" mode="out-in" @after-leave="pageLeft">
                 <component :is="Component" :key="pageKey(route)" />

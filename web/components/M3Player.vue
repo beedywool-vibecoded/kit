@@ -1202,7 +1202,7 @@ defineExpose({ video, tap, handleKey, pause: () => video.value?.pause() });
     display: grid;
     place-items: center;
     pointer-events: none;
-    translate: 0 calc(var(--lift) * var(--bar-h) / -2);
+    translate: 0 calc(var(--lift) * (var(--bar-h) + var(--m3p-bottom, 0px)) / -2);
     transition: translate 0.3s var(--ease);
 }
 .m3p-center > * {
@@ -1296,7 +1296,8 @@ defineExpose({ video, tap, handleKey, pause: () => video.value?.pause() });
     position: absolute;
     left: 12px;
     right: 12px;
-    bottom: 12px;
+    /* --m3p-bottom: what lies over the player's bottom edge (the edge-to-edge viewer's actions) */
+    bottom: calc(12px + var(--m3p-bottom, 0px));
     z-index: 2;
     display: flex;
     flex-direction: column;
@@ -1313,7 +1314,7 @@ defineExpose({ video, tap, handleKey, pause: () => video.value?.pause() });
 .compact .m3p-bar {
     left: 6px;
     right: 6px;
-    bottom: 6px;
+    bottom: calc(6px + var(--m3p-bottom, 0px));
     padding: 0 4px 2px;
     border-radius: 20px;
 }

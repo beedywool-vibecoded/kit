@@ -14,6 +14,8 @@ import { online } from '../lib/online';
 import { isFramed } from '../lib/frame';
 import { kitApp } from '../lib/kitConfig';
 import { kt } from '../lib/kitText';
+import { darkRoles } from '../lib/editorTheme';
+import { usePillGlide } from '../lib/pillGlide';
 
 export interface NavItem {
     to: string;
@@ -63,6 +65,9 @@ const props = withDefaults(
         stickyTopbar?: boolean;
         /** Something covers the shell (Cadence's full player): no focus, no clicks behind it */
         covered?: boolean;
+        /** Phone: the bottom bar floats over the page (a dark pill 16 px from the edges), only the current
+         *  section showing its label; the page needs more room under it (the CSS notes below) */
+        floatingBar?: boolean;
     }>(),
     {
         brand: true,
@@ -72,6 +77,7 @@ const props = withDefaults(
         offlineLabel: '',
         stickyTopbar: false,
         covered: false,
+        floatingBar: false,
     }
 );
 
@@ -139,6 +145,14 @@ const menu = ref<HTMLElement>();
 const railEl = ref<HTMLElement>();
 const barEl = ref<HTMLElement>();
 defineExpose({ railEl, barEl });
+// The floating bar's pill glides from a section to the next
+const pillEl = ref<HTMLElement>();
+usePillGlide(
+    barEl,
+    pillEl,
+    { items: '.nav-item, .hub-slot', active: '.nav-item.active', on: () => props.floatingBar },
+    () => [barItems.value.map(key).join(), barItems.value.find(isActive)?.to].join('|')
+);
 watch(moreOpen, (v) => (v ? lockScroll() : unlockScroll()));
 watch(
     () => route.path,
@@ -200,7 +214,7 @@ onBeforeUnmount(() => {
 </script>
 
 <template>
-    <div class="shell">
+    <div class="shell" :class="{ floats: floatingBar }">
         <!-- Behind everything: an app's background (VPS Admin's server picture) -->
         <slot name="backdrop" />
 
@@ -234,10 +248,12 @@ onBeforeUnmount(() => {
         <nav
             ref="barEl"
             class="bar"
-            :class="{ lifted: moreOpen || fanLeaving }"
+            :class="{ lifted: moreOpen || fanLeaving, float: floatingBar }"
+            :style="floatingBar ? darkRoles : undefined"
             :aria-label="kt('sections')"
             :inert="covered"
         >
+            <span v-if="floatingBar" ref="pillEl" class="glider" aria-hidden="true" />
             <RouterLink
                 v-for="n in barLeft"
                 :key="key(n)"
@@ -256,7 +272,7 @@ onBeforeUnmount(() => {
                         badgeText(n)
                     }}</span></span
                 >
-                {{ n.short ?? n.label }}
+                <span class="lbl">{{ n.short ?? n.label }}</span>
             </RouterLink>
             <span v-if="more.length" class="hub-slot">
                 <button
@@ -298,7 +314,7 @@ onBeforeUnmount(() => {
                         badgeText(n)
                     }}</span></span
                 >
-                {{ n.short ?? n.label }}
+                <span class="lbl">{{ n.short ?? n.label }}</span>
             </RouterLink>
         </nav>
 
@@ -382,6 +398,8 @@ onBeforeUnmount(() => {
    --page-gutter        side padding of the page on a computer (32 px; Cadence widens it)
    --content-max        widest the content gets (1340 px; Cadence 2400 px)
    --shell-bottom-space extra room under the last row, so a FAB or a docked player never covers it
+   With `floating-bar`, what else sits above the bar is the app's to raise, on :root under 760 px:
+   --fab-bottom-phone (100 px), --snackbar-bottom-phone (100 px), --snackbar-bottom-fab-phone (172 px)
    --main-overflow-x    `clip` when the app's pages may poke out sideways (VPS Admin, Roundbar) */
 .shell {
     display: flex;
@@ -564,6 +582,93 @@ onBeforeUnmount(() => {
         display: grid;
         place-items: center;
     }
+    /* Floating (`floating-bar`): a dark pill over the page, in both themes; the current section's label
+       on the pill that glides (lib/pillGlide.ts), the others' for screen readers only */
+    .bar.float {
+        left: 16px;
+        right: 16px;
+        bottom: max(16px, calc(env(safe-area-inset-bottom) + 8px));
+        max-width: 440px;
+        height: 68px;
+        margin: 0 auto;
+        padding: 0 12px;
+        box-sizing: border-box;
+        justify-content: space-between;
+        border-radius: 34px;
+        background: var(--sc);
+        box-shadow: 0 6px 20px rgb(0 0 0 / 0.28);
+    }
+    .glider {
+        position: absolute;
+        inset: 0;
+        background: var(--primary);
+        pointer-events: none;
+    }
+    .bar.float .nav-item {
+        position: relative;
+        flex: none;
+        flex-direction: row;
+        justify-content: center;
+        gap: 0;
+        min-width: 44px;
+        height: 44px;
+        border-radius: 22px;
+        color: var(--on-surface);
+        font-size: 14px;
+        transition: color 0.2s var(--ease);
+    }
+    .bar.float .nav-item.active {
+        flex: 0 1 auto;
+        min-width: 0;
+        gap: 6px;
+        padding: 0 16px 0 14px;
+        color: var(--on-primary);
+    }
+    .bar.float .pill,
+    .bar.float .nav-item.active .pill {
+        flex: none;
+        width: 24px;
+        height: 44px;
+        border-radius: 22px;
+        overflow: visible;
+        background: none;
+        color: inherit;
+    }
+    .bar.float .badge,
+    .bar.float .shut {
+        top: 4px;
+        left: 14px;
+    }
+    .bar.float .lbl {
+        overflow: hidden;
+        text-overflow: ellipsis;
+        white-space: nowrap;
+        animation: lbl-in 0.25s var(--ease) both;
+    }
+    .bar.float .nav-item:not(.active) .lbl {
+        position: absolute;
+        width: 1px;
+        height: 1px;
+        clip-path: inset(50%);
+        animation: none;
+    }
+    .bar.float .hub-slot {
+        flex: none;
+        width: 52px;
+    }
+    .bar.float .hub {
+        margin: 0 -6px;
+        scale: 0.8;
+        filter: none;
+    }
+    .bar.float .hub:active {
+        scale: 0.74;
+    }
+    @keyframes lbl-in {
+        from {
+            opacity: 0;
+        }
+    }
     /* The shape overflows above the bar */
     .hub-badge {
         top: 6px;
@@ -628,14 +733,14 @@ onBeforeUnmount(() => {
     .hub-menu {
         position: absolute;
         left: 50%;
-        bottom: calc(64px + 26px + 16px + env(safe-area-inset-bottom));
+        bottom: calc(var(--hub-top, 90px) + 16px + env(safe-area-inset-bottom));
         display: grid;
         /* Tiles up to 88 px: a short list makes a small panel, a long one shrinks them to fit */
         grid-template-columns: repeat(var(--cols), minmax(0, 88px));
         gap: 4px;
         width: max-content;
         max-width: calc(100% - 24px);
-        max-height: calc(100dvh - 64px - 26px - 32px - env(safe-area-inset-bottom));
+        max-height: calc(100dvh - var(--hub-top, 90px) - 32px - env(safe-area-inset-bottom));
         overflow-y: auto;
         overscroll-behavior: contain;
         padding: 12px;
@@ -734,6 +839,12 @@ onBeforeUnmount(() => {
     .main-col {
         padding: calc(16px + env(safe-area-inset-top)) 16px calc(96px + var(--shell-bottom-space, 0px));
     }
+    .floats {
+        --hub-top: 88px;
+    }
+    .floats .main-col {
+        padding-bottom: calc(116px + env(safe-area-inset-bottom) + var(--shell-bottom-space, 0px));
+    }
     .topbar.sticky {
         margin: calc(-16px - env(safe-area-inset-top)) -16px 20px;
         padding: calc(12px + env(safe-area-inset-top)) 16px 12px;
@@ -746,6 +857,9 @@ onBeforeUnmount(() => {
     }
 }
 @media (prefers-reduced-motion: reduce) {
+    .bar.float .lbl {
+        animation: none;
+    }
     .hub-menu,
     .hm-item,
     .hub-shape,

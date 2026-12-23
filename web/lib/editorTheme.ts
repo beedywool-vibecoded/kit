@@ -2,7 +2,7 @@
 // "Layout"). Its surface, text, buttons and chips keep the app's roles, but taken from the DARK
 // tonal-spot scheme of the active seed, so a light-themed app still edits on a dark stage with the
 // same accent. The values are set as CSS variables on the editor's root only; nothing else changes.
-import { computed } from 'vue';
+import { computed, type InjectionKey, type Ref } from 'vue';
 import {
     Hct,
     MaterialDynamicColors as C,
@@ -52,3 +52,7 @@ export const darkRoles = computed<Record<string, string>>(() => {
     out['--raise-2'] = `color-mix(in srgb, ${out['--on-surface']} 7%, ${out['--schh']})`;
     return out;
 });
+
+/** Edge to edge (MediaEditor's `edge`): where a dial's name and number go, over the picture; null: with
+ *  the dial. */
+export const READOUT: InjectionKey<Readonly<Ref<HTMLElement | null>>> = Symbol('editor readout');
