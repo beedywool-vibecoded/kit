@@ -999,7 +999,7 @@ defineExpose({ session: s });
 .edge .steps,
 .edge .bar-play,
 .edge .dock {
-    background: color-mix(in srgb, var(--sc) 84%, transparent);
+    background: color-mix(in srgb, var(--sc) 96%, transparent);
 }
 .edge .steps {
     border-radius: 22px;

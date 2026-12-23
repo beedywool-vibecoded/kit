@@ -201,6 +201,25 @@ columns of unequal height leaves a hole: put it in a column.
 - **App lock** (`AppLockScreen`): replaces everything (nothing of the app is rendered behind it).
 - A section is current on its own path and the paths under it (`/items/3` belongs to `/items`).
 
+### Edge to edge
+
+Opt-in, for an app whose content is pictures (Frames). The picture owns the whole screen; what you
+do floats over it on dark, nearly solid pieces (the dark roles, whatever the theme).
+
+- **Floating bar** (`AppShell` `floating-bar`, phone only): a pill 68 px high, 16 px from the edges.
+  Only the current section shows its label, in a filled pill that glides from one section to the
+  next while the icons make room (`lib/pillGlide.ts`: a clip-path and FLIP, never a width). The hub
+  sits in the row. Under 760 px the app sets on `:root` `--fab-bottom-phone` (100 px),
+  `--snackbar-bottom-phone` (100 px) and `--snackbar-bottom-fab-phone` (172 px), plus the safe area.
+- **Viewer** (`MediaViewer` `edge`): the picture fills the stage. Round back and menu buttons at the
+  top, the `title` slot in a pill between them; at the bottom the neighbours (`ViewerStrip`: tap one,
+  or slide along them) over the `dock` slot, at most five actions with the main one filled and
+  labelled. A tap hides or shows them all; a swipe up, the info button or `i` opens the details, a
+  pull down closes them, then the viewer. On a wide screen the details stay a card on the right.
+- **Editor** (`MediaEditor` `edge`): on a phone the tools are one floating card, the tabs its last row
+  with the same gliding pill; in Adjust and Filters a tall picture runs under the card, the dial's
+  number large over it. On a wide screen the layout is the usual one.
+
 ### Toolbars on one centre line
 
 Every control of a toolbar (the top bar, a card's head, a row of buttons, a dialog's actions) shares
@@ -373,6 +392,7 @@ visible change is done; the output must be all zeros.
 | `NumField`                                                               | A number: comma or dot, `integer`, `min` / `max` with an error line, empty = no value (`required`: "Enter a number")                                                                                                                                                                                                                                                                                                              |
 | `M3Fab`                                                                  | The page's main action, bottom right; the page and the snackbar make room for it                                                                                                                                                                                                                                                                                                                                                  |
 | `M3Player`                                                               | Every video or audio: M3 controls instead of the browser's                                                                                                                                                                                                                                                                                                                                                                        |
+| `ViewerStrip`                                                            | The viewer's neighbours: tap, slide along them (used by `MediaViewer` `edge`)                                                                                                                                                                                                                                                                                                                                                     |
 | `UploadQueueList`                                                        | The upload queue: each file's state and progress, with its actions                                                                                                                                                                                                                                                                                                                                                                |
 | `StorageCard`, `NextcloudDialog`, `TelegramDialog`                       | Settings → Connections (optional feature)                                                                                                                                                                                                                                                                                                                                                                                         |
 | `AccountMenu`                                                            | The account at the end of a top bar (main page) or an editor's bar: who is signed in, with `storage` each connected storage's space (Telegram unlimited, a star by the favorite); the app keeps its title in the Launcher (`launcherBrand`)                                                                                                                                                                                       |

@@ -168,20 +168,18 @@ onBeforeUnmount(() => at.value !== null && emit('scrub', null));
     margin-left: -26px;
     padding: 0;
     border: none;
-    background: var(--sch);
+    /* Solid: a busy photo under the strip never mixes with the neighbours, only darkens them */
+    background: var(--stage);
     color: var(--on-sv);
     display: grid;
     place-items: center;
     cursor: inherit;
-    opacity: 0.75;
     clip-path: inset(0 10px round 8px);
     transition:
         translate var(--t-sp) var(--ease-sp),
-        clip-path var(--t-sp) var(--ease-sp),
-        opacity 0.2s var(--ease);
+        clip-path var(--t-sp) var(--ease-sp);
 }
 .thumb.cur {
-    opacity: 1;
     clip-path: inset(0 0 round 14px);
 }
 .thumb::after {
@@ -199,12 +197,16 @@ onBeforeUnmount(() => at.value !== null && emit('scrub', null));
 }
 .thumb:focus-visible {
     outline: none;
-    opacity: 1;
 }
 .thumb img {
     width: 100%;
     height: 100%;
     object-fit: cover;
+    opacity: 0.8;
+    transition: opacity 0.2s var(--ease);
     -webkit-user-drag: none;
+}
+.thumb:is(.cur, :focus-visible) img {
+    opacity: 1;
 }
 </style>

@@ -499,15 +499,40 @@ function videoSize(it: ViewerItem, w: number, h: number) {
 let playerChrome = true;
 function onPlayerChrome(v: boolean) {
     playerChrome = v;
-    if ((fullscreen.value || (props.edge && item.value?.kind !== 'image')) && !props.sync?.mirroring())
-        chrome.value = v;
+    clearTimeout(chromeTimer);
+    if (props.sync?.mirroring()) return;
+    if (fullscreen.value) chrome.value = v;
+    else if (props.edge && item.value?.kind !== 'image') {
+        if (v) chrome.value = true;
+        else hideChrome();
+    }
 }
+// Edge to edge: a video starts by itself and its player hides its controls at once. What floats over
+// the picture stays long enough to be seen and used, and never goes from under the mouse or the focus.
+const CHROME_MS = 2500;
+let chromeTimer: ReturnType<typeof setTimeout> | undefined;
+let shownAt = 0;
+function hideChrome() {
+    const left = CHROME_MS - (performance.now() - shownAt);
+    const used = el.value?.querySelector(':is(.floor, .bar):is(:hover, :has(:focus-visible))');
+    if (left <= 0 && !used) return void (chrome.value = false);
+    chromeTimer = setTimeout(
+        () => {
+            // Shown again, or the details opened meanwhile
+            if (!playerChrome && !(detailsOpen.value && layout.value === 'below')) hideChrome();
+        },
+        Math.max(left, 500)
+    );
+}
+onBeforeUnmount(() => clearTimeout(chromeTimer));
 
 const close = () => (index.value = null);
 
 // An item changed from outside (a shared screen's driver, Back): it slides in all the same
 let selfMove = false;
 watch(index, async (i, was) => {
+    clearTimeout(chromeTimer);
+    shownAt = performance.now();
     const mine = selfMove;
     selfMove = false;
     // The new page is in: its first (or last) item replaces the page slide
@@ -2127,7 +2152,7 @@ const progressValue = computed(() =>
 .edge .acts,
 .edge .pill,
 .edge .dock {
-    background: color-mix(in srgb, var(--sc) 82%, transparent);
+    background: color-mix(in srgb, var(--sc) 96%, transparent);
 }
 .edge .acts {
     justify-self: end;
@@ -2198,6 +2223,11 @@ const progressValue = computed(() =>
     border-radius: 34px;
     color: var(--on-stage);
 }
+/* Few actions: together in the middle, not at the two ends */
+.dock:not(:has(> :nth-child(4))) {
+    justify-content: center;
+    gap: 16px;
+}
 .dock :deep(.icon-btn) {
     width: 48px;
     height: 48px;
@@ -2210,8 +2240,31 @@ const progressValue = computed(() =>
 .dock :deep(.btn) {
     height: 48px;
     padding: 0 24px;
+    min-width: 0;
+    white-space: nowrap;
     border-radius: 24px;
     font-size: 15px;
+}
+/* A narrow phone: five actions and the main one's label fit */
+@media (max-width: 420px) {
+    .dock {
+        gap: 2px;
+        padding: 0 10px;
+    }
+    .dock :deep(.icon-btn) {
+        width: 44px;
+    }
+    .dock :deep(.btn) {
+        padding: 0 12px;
+        gap: 6px;
+    }
+}
+/* Narrower still: the main action is its icon alone (its label stays for screen readers) */
+@media (max-width: 345px) {
+    .dock :deep(.btn) {
+        gap: 0;
+        font-size: 0;
+    }
 }
 .edge.bare .floor {
     opacity: 0;

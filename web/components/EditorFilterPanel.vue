@@ -77,6 +77,7 @@ const pct = (v: number) => `${Math.round(v)} %`;
         <EditorDial
             class="strength"
             :class="{ off: none }"
+            :off="none"
             :model-value="s.state.look.strength"
             :min="0"
             :max="100"

@@ -25,6 +25,8 @@ const props = withDefaults(
         tick?: number;
         /** show the button that puts it back to rest */
         resettable?: boolean;
+        /** nothing to set for now: the number over the picture goes (edge to edge) */
+        off?: boolean;
     }>(),
     { min: 0, max: 100, step: 1, format: (v: number) => String(Math.round(v)), tick: 0, resettable: true }
 );
@@ -132,7 +134,7 @@ onBeforeUnmount(() => {
 <template>
     <div class="dial-wrap">
         <Teleport v-if="readout" :to="readout">
-            <span class="big" :class="{ rest: atRest }" aria-hidden="true"
+            <span class="big" :class="{ rest: atRest, off }" aria-hidden="true"
                 ><span class="big-num">{{ format(model) }}</span><span class="big-name">{{ label }}</span></span
             >
         </Teleport>
@@ -207,6 +209,7 @@ onBeforeUnmount(() => {
 }
 /* Over the picture: the number large, its name under it */
 .big {
+    transition: opacity 0.2s var(--ease);
     position: absolute;
     inset: auto 0 0;
     display: flex;
@@ -216,6 +219,9 @@ onBeforeUnmount(() => {
     color: var(--on-stage);
     text-shadow: 0 1px 10px rgb(0 0 0 / 0.55);
     animation: big-in 0.25s var(--ease) both;
+}
+.big.off {
+    opacity: 0;
 }
 .big-num {
     font-size: 44px;
