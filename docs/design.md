@@ -207,7 +207,8 @@ The picture owns the whole screen; what you do floats over it on dark, nearly so
 roles, whatever the theme).
 
 - **Viewer** (`MediaViewer`): Back and ⋮ at the top, the `title` slot in a pill between them (the title
-  and the place by default). At the bottom the neighbours (`ViewerStrip`: tap one, or slide along them)
+  and the place by default). At the bottom the neighbours (`ViewerStrip`: tap one, or slide along them; for posts of several pictures, `groupAt`, the post's own only; an arrow stands past
+  its end when a step there goes to another post or page; off in Settings → Appearance, `lib/viewerStrip.ts`, posts get dots)
   over the actions: the `dock` slot, or the `actions` slot followed by a Details button; at most five, the
   main one filled and labelled. A video's controls are a line at the top of that same bar, which unfolds
   for a video. A tap hides or shows them all.
@@ -341,6 +342,10 @@ least 4/5 as wide as tall (an open foldable ≈ 0.83–1.2, a tablet or phone on
 3/4, isn't): else the details come over the picture, the tools under it. A fold the browser reports (`readFold()`, either way) puts the split on the hinge:
 the picture on one side, the details or tools on the other. Settings → Appearance shows
 `SideBySideSetting` (Automatic / Always from 600 px / Never below 1100 px), kept per device.
+
+**Albums** (`CoverWall` of `CoverCard`, `CoverHero`): a wall of covers, the newest large, the name and what it
+holds over each; the album's page starts with its cover (edge to edge at the top of a phone, a wide card on a
+computer), the page rising over its bottom edge. The app hides its top bar on that page.
 
 ### Jump scan
 

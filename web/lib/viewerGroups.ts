@@ -1,7 +1,7 @@
 // MediaViewer's posts of several pictures (`groupAt`, Stash's Reddit galleries): the pictures of every
 // post follow each other in one list. Sideways moves inside the post; at its last (first) picture the
 // first step only shows a hint naming the next (previous) post, a second one within the hint's time
-// goes on. Up and down jump from post to post. Pure: lib/useViewerGroups.ts keeps the state.
+// goes on. The keys up and down jump from post to post. Pure: lib/useViewerGroups.ts keeps the state.
 
 /** How long the "Next post" hint stays, and a second step counts as confirming it (ms). */
 export const HINT_MS = 1200;
@@ -32,7 +32,7 @@ export interface StepInput {
     total: number;
     groupAt: GroupAt;
     dir: 1 | -1;
-    /** x: sideways (arrows, swipe left or right), y: up and down (from post to post) */
+    /** x: sideways (arrows, swipe left or right), y: the keys up and down (from post to post) */
     axis: 'x' | 'y';
     hint: Hint;
     now: number;

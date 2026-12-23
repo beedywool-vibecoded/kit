@@ -359,6 +359,8 @@ const texts = {
     mvNext: 'Next' as Text,
     mvPreviousPage: 'Previous page' as Text,
     mvNextPage: 'Next page' as Text,
+    mvPreviousPost: 'Previous post' as Text,
+    mvNextPost: 'Next post' as Text,
     mvLoadingPage: 'Loading the page' as Text,
     mvEnd: 'End' as Text,
     mvStrip: 'Neighbours' as Text,
@@ -375,6 +377,10 @@ const texts = {
     sbsAuto: 'Automatic' as Text,
     sbsAlways: 'Always' as Text,
     sbsNever: 'Never' as Text,
+
+    // ViewerStripSetting, lib/viewerStrip.ts: Settings → Appearance
+    vsTitle: 'Preview strip' as Text,
+    vsHint: 'Small pictures at the bottom of the viewer.' as Text,
 
     // MediaEditor and its parts (Editor*.vue, lib/editor*.ts). Frames says "photo" where Stash says
     // "picture": it sets its own words at install (edMakingVideo: a percentage; edResetWhat,

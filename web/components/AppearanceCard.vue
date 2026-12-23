@@ -1,9 +1,10 @@
 <script setup lang="ts">
 // Settings → General → Appearance: Light, Dark or System, the seed color, and (an app with media)
-// side by side. Read-only while the Launcher shares its theme (lib/theme.ts `external`). `seedRow: false`
+// side by side and the viewer's strip. Read-only while the Launcher shares its theme (lib/theme.ts `external`). `seedRow: false`
 // leaves the seed color out, for an app whose colors come from elsewhere (Roundbar: the device's).
 import Icon from './Icon.vue';
 import SideBySideSetting from './SideBySideSetting.vue';
+import ViewerStripSetting from './ViewerStripSetting.vue';
 import { SEEDS, external, mode, seed, type ThemeMode } from '../lib/theme';
 import { kt, type KitTextKey } from '../lib/kitText';
 
@@ -80,6 +81,7 @@ const isSeed = (hex: string) => seed.value.toLowerCase() === hex.toLowerCase();
             </div>
         </div>
         <SideBySideSetting v-if="media" />
+        <ViewerStripSetting v-if="media" />
         <slot />
     </section>
 </template>

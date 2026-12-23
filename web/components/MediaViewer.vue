@@ -40,8 +40,8 @@
 //
 // Posts of several pictures (`groupAt`, Stash's Reddit galleries; lib/viewerGroups.ts): at a post's
 // last (first) picture the first step only shows the next (previous) post peeking in at the edge, a
-// second one goes on; up and down jump from post to post. The app draws the dots and that hint in
-// the `overlay` slot (its `group` prop). The hint is local: sharing mirrors the index alone.
+// second one goes on; the keys up and down jump from post to post. The app draws that hint, and dots when
+// the strip is off (`group.dots`), in the `overlay` slot (its `group` prop). The hint is local: sharing mirrors the index alone.
 //
 // Slots: `title`, `dock` (all of the actions, with `toggleDetails`) or `actions` (the app's buttons, the
 // Details button after them), `more` (the ⋮ menu's rows; its `inMenu` prop is true, to show labels),
@@ -59,7 +59,8 @@ import { boxOf, contain, cover, findTile, flightFrames, type Box } from '../lib/
 import { darkRoles } from '../lib/editorTheme';
 import { rubberBand, swipeAxis, swipeDecision } from '../lib/swipe';
 import { useViewerGroups } from '../lib/useViewerGroups';
-import type { GroupAt, ViewerPeek } from '../lib/viewerGroups';
+import { viewerStrip } from '../lib/viewerStrip';
+import { groupOf, type GroupAt, type ViewerGroup, type ViewerPeek } from '../lib/viewerGroups';
 import { createPreloader } from '../lib/preload';
 import { kitApp } from '../lib/kitConfig';
 import { kt } from '../lib/kitText';
@@ -101,7 +102,7 @@ const props = withDefaults(
         /** a page comes before the first item */
         pagePrev?: string | null;
         /** Posts of several pictures (Reddit galleries): the post holding an item. With it, dots show the
-         *  place in the post, its edge hints at the next post first, and up / down go from post to post */
+         *  place in the post, its edge hints at the next post first, and the keys up / down go from post to post */
         groupAt?: GroupAt;
         /** The post an item belongs to, as the edge hint names it */
         peekAt?: (index: number) => ViewerPeek | null;
@@ -200,6 +201,10 @@ const group = computed(() => ({
     position: groupPos.value && !atEnd.value && !turning.value ? groupPos.value : null,
     at: groupPos.value ? groupPos.value.at + dotsShift.value : 0,
     key: dotsKey.value,
+    /** the strip is off: the app shows dots, with an arrow at an end another post follows */
+    dots: dotsFor(shown.value ?? 0),
+    before: before.value !== null,
+    after: after.value !== null,
     drag: dotsDrag.value,
     hint: { dir: hintSide.value, peek: hintPeek.value, show: groupHint.value !== null, pull: groupPull.value },
 }));
@@ -573,12 +578,16 @@ watch(
 );
 
 let moving: Animation | null = null;
+/** The step under way, taken as done at once: a next one starts from there, none is lost */
+let land: (() => Promise<void>) | null = null;
 const width = () => (stage.value?.clientWidth ?? window.innerWidth) + GAP;
 function setTrack(x: number, y = 0) {
     if (track.value) track.value.style.transform = x || y ? `translate3d(${x}px, ${y}px, 0)` : '';
 }
 /** Slides to the next (1) or previous (-1) item from where the track is (`from`, px). */
 async function go(d: number, from = 0) {
+    // (the page answers the index with its next update, not at once)
+    if (land) await land();
     if (index.value === null || turning.value) return;
     // At a gallery's edge the first step only hints at the next (previous) post
     if (grouped.value && Math.abs(d) === 1) {
@@ -612,18 +621,26 @@ async function go(d: number, from = 0) {
         { fill: 'forwards' }
     );
     moving = a;
+    const arrive = async () => {
+        if (land !== arrive) return;
+        land = null;
+        if (moving === a) moving = null;
+        // The neighbour becomes the current one in the same frame as the track goes back: no flash
+        selfMove = true;
+        index.value = n;
+        await nextTick();
+        a.cancel();
+        // (another step may have begun meanwhile, from here)
+        if (!moving) setTrack(0);
+    };
+    land = arrive;
     try {
         await a.finished;
     } catch {
+        if (land === arrive) land = null;
         return;
     }
-    if (moving !== a) return;
-    moving = null;
-    // The neighbour becomes the current one in the same frame as the track goes back: no flash
-    index.value = n;
-    await nextTick();
-    a.cancel();
-    setTrack(0);
+    await arrive();
 }
 /** Past the end of the page: slides to the page slide and asks for that page. */
 async function turnPage(d: 1 | -1, from = 0) {
@@ -650,9 +667,9 @@ async function turnPage(d: 1 | -1, from = 0) {
     } else setTrack(0);
     emit('page', d);
 }
-/** Up (-1) or down (1) to another post (`groupAt`): the picture leaves that way and the post's first
+/** The keys up (-1) or down (1) to another post (`groupAt`): the picture leaves that way and the post's first
  *  one comes in from the other side. False when there is no post that way. */
-function jumpPost(dir: 1 | -1, fromY = 0): boolean {
+function jumpPost(dir: 1 | -1): boolean {
     const s = decide(dir, 'y');
     if (s.kind !== 'move' || index.value === null || turning.value) return false;
     void (async () => {
@@ -674,7 +691,7 @@ function jumpPost(dir: 1 | -1, fromY = 0): boolean {
         const out = animate(
             t,
             [
-                { transform: `translate3d(0, ${fromY}px, 0)`, opacity: 1 },
+                { transform: `translate3d(0, 0, 0)`, opacity: 1 },
                 { transform: `translate3d(0, ${-dir * h}px, 0)`, opacity: 0 },
             ],
             'defaultEffects',
@@ -1229,9 +1246,6 @@ function move(e: PointerEvent) {
         setTrack(x);
         if (grouped.value) dotsDrag.value = -x / width();
         if (grouped.value) setPull(toward, hinting ? Math.abs(dx) / (width() * 0.25) : null);
-    } else if (d.axis === 'y' && grouped.value && (dy < 0 || decide(-1, 'y').kind === 'move')) {
-        // Up and down go from post to post (down at the first post still closes, below)
-        setTrack(0, dy * 0.6);
     } else if (d.axis === 'y' && dy < 0 && canPullUp()) {
         // Up: it brings the details
         setTrack(0, rubberBand(dy, 260));
@@ -1263,13 +1277,6 @@ function up(e: PointerEvent) {
     const dx = e.clientX - d.x;
     const dy = e.clientY - d.y;
     if (grouped.value) setPull(1, null);
-    // Up or down far enough (or a flick): another post
-    if (d.axis === 'y' && grouped.value && zoom.s === 1 && e.pointerType !== 'mouse') {
-        const far =
-            Math.abs(dy) > Math.min(140, (stage.value?.clientHeight ?? window.innerHeight) * 0.18) ||
-            (Math.abs(d.vy) > 0.6 && Math.abs(dy) > 40 && Math.sign(d.vy) === Math.sign(dy));
-        if (far && jumpPost(dy < 0 ? 1 : -1, dy * 0.6)) return;
-    }
     const moved = Math.hypot(dx, dy) > 10;
     if (!moved && d.onPlayer && videoPlayer.value) return videoPlayer.value.tap(e);
     if (!moved) return tap(e);
@@ -1296,7 +1303,7 @@ function up(e: PointerEvent) {
     if (result === 'next') void go(1, tx);
     else if (result === 'prev') void go(-1, tx);
     else if (result === 'close') close();
-    else settle(tx, d.axis === 'y' && (dy > 0 || grouped.value) ? dy * 0.6 : 0);
+    else settle(tx, d.axis === 'y' && dy > 0 ? dy * 0.6 : 0);
 }
 function cancel(e: PointerEvent) {
     pointers.delete(e.pointerId);
@@ -1357,7 +1364,42 @@ function outside(e: PointerEvent) {
 
 // ---- The strip, and a video's toolbar in the bar of actions ----
 
-const stripOn = computed(() => props.items.length > 1 && viewport.value.h >= 480);
+/** What the strip and the count are about: the whole list, or the post of `groupAt` holding item `n` */
+const partOf = (n: number): ViewerGroup =>
+    props.groupAt ? groupOf(n, props.groupAt) : { start: 0, count: props.items.length };
+const stripFor = (n: number) => viewerStrip.value && partOf(n).count > 1 && viewport.value.h >= 480;
+const stripAt = computed(() => Math.min(index.value ?? closingAt.value ?? 0, props.items.length - 1));
+const part = computed(() => partOf(stripAt.value));
+const stripOn = computed(() => stripFor(stripAt.value));
+/** A post of several pictures without its strip: the app's dots stand there */
+const dotsFor = (n: number) => grouped.value && !stripFor(n) && partOf(n).count > 1;
+/** What a step past the part's ends goes to, by name: another post, or another page */
+const before = computed(() =>
+    grouped.value ? (part.value.start > 0 ? kt('mvPreviousPost') : null) : props.pagePrev || null
+);
+const after = computed(() =>
+    grouped.value
+        ? part.value.start + part.value.count < props.items.length
+            ? kt('mvNextPost')
+            : null
+        : props.pageNext || null
+);
+/** Straight to what is past the strip's ends: the strip's arrows (no hint: they say where they go) */
+async function leavePart(d: 1 | -1) {
+    if (index.value === null || turning.value) return;
+    // The arrow leaves with its post: the keys stay the viewer's
+    el.value?.focus({ preventScroll: true });
+    const { start, count } = part.value;
+    if (grouped.value) return void pick(d > 0 ? start + count : start - 1);
+    // The page slide stands beside the page's last (or first) item
+    const edge = d > 0 ? props.items.length - 1 : 0;
+    if (index.value !== edge) {
+        selfMove = true;
+        index.value = edge;
+        await nextTick();
+    }
+    void turnPage(d);
+}
 function scrub(n: number | null) {
     if (scrubAt.value === null && n !== null) {
         resetZoom(false);
@@ -1386,15 +1428,15 @@ const playerRow = computed(() => Boolean(item.value && item.value.kind !== 'imag
 /** The dock has something: the app's, its actions, or the Details button */
 const dockOn = computed(() => Boolean(slots.dock || slots.actions || slots.details));
 /** On a wide screen, the room an item leaves to the controls under it */
-const clearOf = (it: ViewerItem | undefined) =>
-    16 + (stripOn.value ? 72 : 0) + (it && it.kind !== 'image' ? 66 : 0) + (slots.footer ? 44 : 0);
+const clearOf = (it: ViewerItem | undefined, n: number) =>
+    16 + (stripFor(n) ? 72 : dotsFor(n) ? 24 : 0) + (it && it.kind !== 'image' ? 66 : 0) + (slots.footer ? 44 : 0);
 /** How much of a video's box the bar and the strip cover (its big play button keeps clear of them) */
-function lift(it: ViewerItem): string {
+function lift(it: ViewerItem, n: number): string {
     const r = ratioOf(it);
     if (wide.value || fullscreen.value || it.kind === 'image') return '0px';
     const { w, h } = viewport.value;
     const gap = r ? Math.max(0, h - w / r) / 2 : 0;
-    return `${Math.round(Math.max(0, (stripOn.value ? 212 : 144) - gap))}px`;
+    return `${Math.round(Math.max(0, (stripFor(n) ? 212 : 144) - gap))}px`;
 }
 // The height the bottom controls take, for the app's overlay (--mv-floor)
 const floorEl = ref<HTMLElement>();
@@ -1412,8 +1454,12 @@ const named = computed(() => (atEnd.value || turning.value ? null : item.value?.
 const countText = computed(() => {
     if (shown.value === null) return '';
     if (atEnd.value) return props.countLabel || kt('mvEnd');
-    return `${shown.value + 1} / ${props.items.length}`;
+    // Of the post, for posts of several pictures; a lone picture has none
+    const { start, count } = partOf(shown.value);
+    return count > 1 ? `${shown.value - start + 1} / ${count}` : '';
 });
+/** Without the strip, the last item before another page says so beside the count */
+const pageAhead = computed(() => !stripOn.value && Boolean(props.pageNext) && index.value === props.items.length - 1);
 const progressValue = computed(() =>
     index.value === null || !props.items.length ? 0 : Math.min(1, (index.value + 1) / props.items.length)
 );
@@ -1455,9 +1501,14 @@ const progressValue = computed(() =>
             <span class="pill"
                 ><slot name="title" :item="item" :index="shown"
                     ><span class="ellipsis">{{ named ?? countText }}</span
-                    ><span v-if="named && total > 1" class="place">{{ countText }}</span></slot
-                ></span
-            >
+                    ><span v-if="named && countText" class="place"
+                        >{{ countText
+                        }}<Icon
+                            v-if="pageAhead"
+                            name="chevronRight"
+                            :size="14"
+                            :aria-label="kt('mvNextPage')" /></span></slot
+            ></span>
             <span class="acts">
                 <!-- A wide screen has room for the actions up here -->
                 <span v-if="wide && dockOn && item" class="dock" role="toolbar" :aria-label="kt('mvActions')">
@@ -1535,7 +1586,7 @@ const progressValue = computed(() =>
                         :class="{ cur: n === shown }"
                         :style="{
                             transform: `translateX(calc(${n - (shown ?? 0)} * (100% + ${GAP}px)))`,
-                            '--clear': `${clearOf(items[n])}px`,
+                            '--clear': `${clearOf(items[n], n)}px`,
                         }"
                         :aria-hidden="n !== shown"
                     >
@@ -1579,7 +1630,7 @@ const progressValue = computed(() =>
                                     :key="items[n]!.src"
                                     :ref="setPlayer(n)"
                                     class="pic in vid"
-                                    :style="{ ...darkRoles, '--m3p-bottom': lift(items[n]!) }"
+                                    :style="{ ...darkRoles, '--m3p-bottom': lift(items[n]!, n) }"
                                     :bar-in="playerEl ?? null"
                                     v-bind="playerProps?.(items[n]!) ?? {}"
                                     :source="sourceOf(items[n]!)"
@@ -1647,13 +1698,22 @@ const progressValue = computed(() =>
             <!-- What you do with the picture, near the thumb -->
             <div v-if="item" ref="floorEl" class="floor" :style="darkRoles" :inert="!chrome || detailsOver()">
                 <div v-if="$slots.footer" class="foot"><slot name="footer" :item="item" :index="index" /></div>
-                <ViewerStrip
-                    v-if="stripOn"
-                    :items="items"
-                    :index="index ?? closingAt ?? 0"
-                    @scrub="scrub"
-                    @pick="pick"
-                />
+                <!-- From post to post it fades: another post's pictures never slide past -->
+                <Transition name="post" mode="out-in">
+                    <ViewerStrip
+                        v-if="stripOn"
+                        :key="part.start"
+                        :items="items"
+                        :index="stripAt"
+                        :first="part.start"
+                        :last="part.start + part.count - 1"
+                        :before="before"
+                        :after="after"
+                        @scrub="scrub"
+                        @leave="leavePart"
+                        @pick="pick"
+                    />
+                </Transition>
                 <div
                     class="deck"
                     :class="{ playing: playerRow, hollow: !playerRow && (wide || !dockOn) }"
@@ -1846,6 +1906,10 @@ const progressValue = computed(() =>
     font-weight: 600;
     line-height: 1.25;
     white-space: nowrap;
+}
+/* Nothing to say (a lone picture without a title): its place stays, so the buttons keep theirs */
+.pill:not(:has(> :not(:empty))) {
+    visibility: hidden;
 }
 .pill :deep(> *) {
     max-width: 100%;
@@ -2282,6 +2346,14 @@ const progressValue = computed(() =>
 .floor > .strip {
     align-self: stretch;
     margin: 0 -16px;
+}
+.post-enter-active,
+.post-leave-active {
+    transition: opacity 0.12s var(--ease);
+}
+.post-enter-from,
+.post-leave-to {
+    opacity: 0;
 }
 .deck {
     width: 100%;
