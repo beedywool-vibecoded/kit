@@ -82,8 +82,8 @@ it), taken from the running demo at 360 px and ≈ 1200 px, light and dark, numb
 
 ## Releases
 
-The version in `package.json` is the release: bump it, commit, tag `v<version>` and push the tag.
-`.github/workflows/release.yml` runs the checks, `bun pm pack` and attaches the tarball to the release;
+The version in `package.json` is the release: bump it, commit and push to `main` (no tag to push).
+`.github/workflows/release.yml` sees a version not out yet, runs the checks, `bun pm pack` and attaches the tarball to the release;
 apps depend on that tarball's URL. A change that needs an app to pass something new says so in the
 commit message.
 

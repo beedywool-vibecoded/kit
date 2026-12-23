@@ -1,40 +1,72 @@
-# A v* tag releases the kit: the tests run, `bun pm pack` builds dist/server (prepack) and makes the
-# tarball, and the tarball is attached to the tag's GitHub release. Apps depend on that file:
+# A new version on main releases the kit: when package.json's version has no release yet, the checks run,
+# `bun pm pack` builds dist/server (prepack) and makes the tarball, and a GitHub release v<version>
+# (with its tag) is created with it. A push that doesn't change the version releases nothing, and a
+# version already out is never replaced. A v* tag pushed by hand still does the same.
+# Apps depend on that file:
 #   "@beedywool/kit": "https://github.com/beedywool-vibecoded/kit/releases/download/v0.1.0/beedywool-kit-0.1.0.tgz"
 # No git in the apps' Docker builds, no built files committed here.
 name: Release
 
 on:
     push:
+        branches: [main]
         tags: ['v*']
 
 permissions:
     contents: write
 
+# Two pushes close together: one release at a time
+concurrency: release
+
 jobs:
     release:
         runs-on: ubuntu-latest
+        env:
+            GH_TOKEN: ${{ github.token }}
         steps:
             - uses: actions/checkout@v4
             - uses: oven-sh/setup-bun@v2
               with:
                   bun-version-file: package.json
-            - run: bun install --frozen-lockfile
-            - name: The tag matches package.json
-              run: test "v$(bun -p "require('./package.json').version")" = "$GITHUB_REF_NAME"
-            - run: bun run check
-            - run: bun run test
-            - run: bun run format:check && bun run lint
-            - name: Pack (prepack builds dist/server)
-              run: bun pm pack
-            - name: Attach to the release
-              env:
-                  GH_TOKEN: ${{ github.token }}
+            - name: Is this version out already?
+              id: v
               run: |
-                  file="beedywool-kit-${GITHUB_REF_NAME#v}.tgz"
-                  # A tag with a hyphen (v0.6.0-rc.1) is a prerelease: not "latest", so a rollout
+                  version="$(bun -p "require('./package.json').version")"
+                  file="beedywool-kit-$version.tgz"
+                  if [ "$GITHUB_REF_TYPE" = tag ] && [ "v$version" != "$GITHUB_REF_NAME" ]; then
+                      echo "::error::The tag $GITHUB_REF_NAME doesn't match package.json ($version)"
+                      exit 1
+                  fi
+                  # Every release, so a failure to ask is an error, never "not out yet"
+                  out="$(gh api --paginate "repos/$GITHUB_REPOSITORY/releases" --jq '.[].assets[].name')"
+                  if grep -qxF "$file" <<< "$out"; then new=false; else new=true; fi
+                  echo "tag=v$version" >> "$GITHUB_OUTPUT"
+                  echo "file=$file" >> "$GITHUB_OUTPUT"
+                  echo "new=$new" >> "$GITHUB_OUTPUT"
+                  echo "v$version: new=$new"
+            - if: steps.v.outputs.new == 'true'
+              run: bun install --frozen-lockfile
+            - if: steps.v.outputs.new == 'true'
+              run: bun run check
+            - if: steps.v.outputs.new == 'true'
+              run: bun run test
+            - if: steps.v.outputs.new == 'true'
+              run: bun run format:check && bun run lint
+            - name: Pack (prepack builds dist/server)
+              if: steps.v.outputs.new == 'true'
+              run: bun pm pack
+            - name: Release it
+              if: steps.v.outputs.new == 'true'
+              env:
+                  TAG: ${{ steps.v.outputs.tag }}
+                  FILE: ${{ steps.v.outputs.file }}
+              run: |
+                  # A version with a hyphen (0.6.0-rc.1) is a prerelease: not "latest", so a rollout
                   # without a version never picks it
-                  case "$GITHUB_REF_NAME" in *-*) pre=--prerelease ;; *) pre= ;; esac
-                  gh release view "$GITHUB_REF_NAME" >/dev/null 2>&1 \
-                      || gh release create "$GITHUB_REF_NAME" --title "$GITHUB_REF_NAME" --generate-notes $pre
-                  gh release upload "$GITHUB_REF_NAME" "$file" --clobber
+                  case "$TAG" in *-*) pre=--prerelease ;; *) pre= ;; esac
+                  # A run that stopped half-way left the release without its file
+                  if gh release view "$TAG" > /dev/null 2>&1; then
+                      gh release upload "$TAG" "$FILE"
+                  else
+                      gh release create "$TAG" "$FILE" --target "$GITHUB_SHA" --title "$TAG" --generate-notes $pre
+                  fi

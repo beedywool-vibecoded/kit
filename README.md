@@ -34,7 +34,7 @@ adopting it in an app: [CLAUDE.md](CLAUDE.md).
 
 ## Adopting it in an app
 
-Each release (a `v*` tag) attaches `beedywool-kit-<version>.tgz` to its GitHub release
+Each release (a new version on `main`) attaches `beedywool-kit-<version>.tgz` to its GitHub release
 (`.github/workflows/release.yml`). In both `web/package.json` and `server/package.json`:
 
 ```json
@@ -174,7 +174,7 @@ headers); `auth.sessionExtras(req, user)` adds the app's fields to `/api/session
 
 ## Releases
 
-Bump `version` in `package.json`, commit, tag `v<version>` and push the tag: the release workflow
+Bump `version` in `package.json`, commit and push to `main`: the release workflow, which makes the tag,
 attaches the tarball apps depend on. Then, on this machine, one command updates every app in
 `tools/apps.json`, one at a time:
 
