@@ -23,7 +23,7 @@ through an extension point instead:
 | API base, headers, error reading    | `api` at install (`configureApi`)                                                                                          |
 | Settings page: tabs and cards       | `SettingsPage` props (`tabs`, `auth`, `push`…) and slots (`general`, `account`, `admin`, `tab-<id>`, `appearance`, `push`) |
 | Sections, badges, top bar content   | `AppShell` props (`nav`, `brand`, `topbar`…) and slots (`topbar`, `topbar-end`, `overlay`, `backdrop`)                     |
-| Edge to edge (Frames)               | Opt-in: `MediaViewer` and `MediaEditor` `edge`, slots `title` and `dock`; `AppShell` `floating-bar` (docs/design.md §6)    |
+| The viewer's words and actions      | `MediaViewer` slots `title`, `dock` (all of them) or `actions`, `more`, `details`, `footer`, `overlay` (docs/design.md §6) |
 | A component's look in one app       | Its CSS variables (`--select-bg`, `--snackbar-bottom-phone`, `--dlg-surface`, `--fab-bottom`…)                             |
 | Extra fields on a kit type          | Declaration merging: `declare module '@beedywool/kit/lib/types' { interface SessionUser { … } }`                           |
 | Service worker settings and routes  | `self.KIT_SW = { … }` in the app's `public/sw.js` (`web/public/sw-kit.js` lists them)                                      |

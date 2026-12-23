@@ -201,25 +201,26 @@ columns of unequal height leaves a hole: put it in a column.
 - **App lock** (`AppLockScreen`): replaces everything (nothing of the app is rendered behind it).
 - A section is current on its own path and the paths under it (`/items/3` belongs to `/items`).
 
-### Edge to edge
+### Viewer and editor: edge to edge
 
-Opt-in, for an app whose content is pictures (Frames). The picture owns the whole screen; what you
-do floats over it on dark, nearly solid pieces (the dark roles, whatever the theme).
+The picture owns the whole screen; what you do floats over it on dark, nearly solid pieces (the dark
+roles, whatever the theme).
 
-- **Floating bar** (`AppShell` `floating-bar`, phone only): a pill 68 px high, 16 px from the edges.
-  Only the current section shows its label, in a filled pill that glides from one section to the
-  next while the icons make room (`lib/pillGlide.ts`: a clip-path and FLIP, never a width). The hub
-  sits in the row. Under 760 px the app sets on `:root` `--fab-bottom-phone` (100 px),
-  `--snackbar-bottom-phone` (100 px) and `--snackbar-bottom-fab-phone` (172 px), plus the safe area.
-- **Viewer** (`MediaViewer` `edge`): the picture fills the stage. Round back and menu buttons at the
-  top, the `title` slot in a pill between them; at the bottom the neighbours (`ViewerStrip`: tap one,
-  or slide along them) over the `dock` slot, at most five actions with the main one filled and
-  labelled. A video's controls are a line at the top of that same bar (time, seek, sound, speed), which
-  unfolds for a video; play and ±10 s stand in the middle of the picture, in the dark roles. A tap hides or shows them all; a swipe up, the info button or `i` opens the details, a
-  pull down closes them, then the viewer. On a wide screen the details stay a card on the right.
-- **Editor** (`MediaEditor` `edge`): on a phone the tools are one floating card, the tabs its last row
-  with the same gliding pill; in Adjust and Filters a tall picture runs under the card, the dial's
-  number large over it. On a wide screen the layout is the usual one.
+- **Viewer** (`MediaViewer`): Back and ⋮ at the top, the `title` slot in a pill between them (the title
+  and the place by default). At the bottom the neighbours (`ViewerStrip`: tap one, or slide along them)
+  over the actions: the `dock` slot, or the `actions` slot followed by a Details button; at most five, the
+  main one filled and labelled. A video's controls are a line at the top of that same bar, which unfolds
+  for a video. A tap hides or shows them all.
+- **On a wide screen** (from 900 px) the actions stand in the top bar and the picture fits between the
+  bars: nothing covers it.
+- **Details**: a panel from the right, opened by its button, `i` or a swipe up. Over the dimmed picture on
+  a phone (a swipe to the right, a tap beside it or Back closes it); beside the picture where there is
+  room, which it leaves open for the next one.
+- **Editor** (`MediaEditor`): on a phone the tools are one floating card, the tabs its last row, each with
+  its icon and its name; in Adjust and Filters a tall picture runs under the card, the dial's number large
+  over it. On a wide screen the tools are a card on the right.
+- **Opening and closing**: the page's controls and the viewer's never show at once: the viewer's come once
+  the page is dark, and are gone before it shows again.
 
 ### Toolbars on one centre line
 
@@ -337,7 +338,7 @@ the right half.
 the editor's tools go beside the picture when the screen is wide enough and not tall and narrow:
 from the layout's desktop width (viewer 1100 px, editor 900 px), and from 600 px when the screen is at
 least 4/5 as wide as tall (an open foldable ≈ 0.83–1.2, a tablet or phone on its side; a tablet upright,
-3/4, stays stacked). A fold the browser reports (`readFold()`, either way) puts the split on the hinge:
+3/4, isn't): else the details come over the picture, the tools under it. A fold the browser reports (`readFold()`, either way) puts the split on the hinge:
 the picture on one side, the details or tools on the other. Settings → Appearance shows
 `SideBySideSetting` (Automatic / Always from 600 px / Never below 1100 px), kept per device.
 
@@ -393,7 +394,7 @@ visible change is done; the output must be all zeros.
 | `NumField`                                                               | A number: comma or dot, `integer`, `min` / `max` with an error line, empty = no value (`required`: "Enter a number")                                                                                                                                                                                                                                                                                                              |
 | `M3Fab`                                                                  | The page's main action, bottom right; the page and the snackbar make room for it                                                                                                                                                                                                                                                                                                                                                  |
 | `M3Player`                                                               | Every video or audio: M3 controls instead of the browser's                                                                                                                                                                                                                                                                                                                                                                        |
-| `ViewerStrip`                                                            | The viewer's neighbours: tap, slide along them (used by `MediaViewer` `edge`)                                                                                                                                                                                                                                                                                                                                                     |
+| `ViewerStrip`                                                            | The viewer's neighbours: tap, slide along them (used by `MediaViewer`)                                                                                                                                                                                                                                                                                                                                                            |
 | `UploadQueueList`                                                        | The upload queue: each file's state and progress, with its actions                                                                                                                                                                                                                                                                                                                                                                |
 | `StorageCard`, `NextcloudDialog`, `TelegramDialog`                       | Settings → Connections (optional feature)                                                                                                                                                                                                                                                                                                                                                                                         |
 | `AccountMenu`                                                            | The account at the end of a top bar (main page) or an editor's bar: who is signed in, with `storage` each connected storage's space (Telegram unlimited, a star by the favorite); the app keeps its title in the Launcher (`launcherBrand`)                                                                                                                                                                                       |

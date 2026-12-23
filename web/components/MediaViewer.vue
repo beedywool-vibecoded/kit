@@ -3,9 +3,13 @@
 // one at a time, on top of everything. `index` is the item shown (null: closed); near the end of the
 // list it asks for more (`more`).
 //
-// Layout: the top bar (close, title, count, actions) then the picture under it, never under the
-// bar, then the details. Each item sits in a box sized from its known width and height (or the
-// low-resolution picture's), so the full picture arriving never moves anything.
+// Layout: the picture has the screen and the controls float over it. At the top, Back, the `title` slot
+// in a pill (the item's title and its place by default) and ⋮ (`more`). At the bottom, near the thumb,
+// the neighbours (ViewerStrip), a video's controls and the actions (`dock`; without it, the `actions`
+// slot and a Details button). A tap hides them all, a double tap or a pinch zooms where you are. On a
+// wide screen the actions stand in the top bar and the picture fits between the two bars, so nothing
+// covers it. Each item sits in a box sized from its known width and height (or the low-resolution
+// picture's), so the full picture arriving never moves anything.
 // Moving: the previous and next items are drawn either side; a sideways drag carries them with
 // the finger (resisting past the ends), and on release they settle on a spring (lib/motion.ts);
 // the arrows and the keyboard slide the same way. Reduced motion: a crossfade. A drag down closes.
@@ -21,14 +25,12 @@
 // under the viewer when it is off screen, slipping behind the phone's bottom bar); no tile: a fade.
 // Transforms and opacity only (lib/viewerFlight.ts).
 //
-// Details: on a solid surface like the editor's controls (`--sc` of the dark roles): stacked, a sheet
-// with 28 px top corners under the picture, the stage running on under its corners (the picture fits
-// above them); side by side (`side`, then lib/sideBySide.ts: a wide screen, an open foldable, a phone
-// on its side, the person's setting), a card 16 px from the edges on the right. Its handle (the grip
-// at the sheet's top, a line along the card's left edge) resizes it, by drag or arrows; a double tap
-// puts it back. The ratio is kept on this device, one for each layout (`<app id>.viewer.split.below`
-// / `.side`). On a fold the browser reports (lib/fold.ts) the split sits on the hinge instead: the
-// picture on one side, the details on the other, no handle.
+// Details: a panel on the right, opened by the Details button (`toggleDetails`), `i` or a swipe up. On a
+// phone it slides over the dimmed picture (a swipe to the right, a tap beside it or Back puts it away).
+// On a wide screen it stands beside the picture, which makes room on the same spring; the line on its
+// left edge resizes it, by drag or arrows (a double tap puts it back), and it opens again with the next
+// picture if it was left open. Its width is kept on this device (`<app id>.viewer.split.side`). On a
+// fold the browser reports (lib/fold.ts) the details take the far side of the hinge instead.
 // Sharing (`sync`, Stash's Sync): full screen, the bars, the zoom and the split follow the driver; a
 // follower sees the driver's slide to the next item too.
 //
@@ -41,20 +43,13 @@
 // second one goes on; up and down jump from post to post. The app draws the dots and that hint in
 // the `overlay` slot (its `group` prop). The hint is local: sharing mirrors the index alone.
 //
-// Edge to edge (`edge`, Frames): the picture has the whole screen and the controls float over it: the
-// `title` slot in a pill at the top, the strip of neighbours (ViewerStrip) and the `dock` slot's actions
-// near the thumb. A tap hides them all, a double tap or a pinch zooms where you are, a swipe up (or the
-// app's button, through the slot's `toggleDetails`) brings the details up, the picture moving above them
-// on the same spring; pulling down or dragging the handle to the bottom puts them away.
-//
-// Slots: `actions` (always in the bar), `more` (in the bar on a wide screen, in a menu on a phone;
-// its `inMenu` prop says which, to show labels), `details` (under or beside the picture, resizable),
-// `footer` (instead of details that hold one line, e.g. "Viewed 3 h ago": a fixed bar under the
-// picture like the top bar, not resizable), `end` (an extra slide after the last item, e.g. "Last
-// page"), `overlay` (over the stage: Stash's post dots and hint).
+// Slots: `title`, `dock` (all of the actions, with `toggleDetails`) or `actions` (the app's buttons, the
+// Details button after them), `more` (the ⋮ menu's rows; its `inMenu` prop is true, to show labels),
+// `details`, `footer` (one line over the actions, e.g. "Viewed 3 h ago"), `end` (an extra slide after the
+// last item, e.g. "Last page"), `overlay` (over the stage: Stash's post dots and hint; --mv-floor is the
+// height the bottom controls take, --mv-mid the middle of the picture's side).
 import { computed, nextTick, onBeforeUnmount, onMounted, reactive, ref, useSlots, watch, type Component } from 'vue';
 import Icon from './Icon.vue';
-import RollingText from './RollingText.vue';
 import ShapeLoader from './ShapeLoader.vue';
 import M3Player from './M3Player.vue';
 import ViewerStrip from './ViewerStrip.vue';
@@ -95,14 +90,12 @@ export interface ViewerSync {
 }
 
 const index = defineModel<number | null>('index', { required: true });
-// side: on a wide screen the details stand on the right of the picture instead of under it
 const props = withDefaults(
     defineProps<{
         items: ViewerItem[];
         progress?: boolean;
         tapZones?: boolean;
         countLabel?: string;
-        side?: boolean;
         /** another page follows the last item (pages mode): its name on the slide ("Page 4") */
         pageNext?: string | null;
         /** a page comes before the first item */
@@ -119,14 +112,11 @@ const props = withDefaults(
         playerProps?: (item: ViewerItem) => Record<string, unknown>;
         /** Sharing the viewer's state with other screens (Stash's Sync) */
         sync?: ViewerSync | null;
-        /** Edge to edge: the picture on the whole screen, floating controls (see the top) */
-        edge?: boolean;
     }>(),
     {
         progress: false,
         tapZones: false,
         countLabel: '',
-        side: false,
         pageNext: null,
         pagePrev: null,
         groupAt: undefined,
@@ -134,7 +124,6 @@ const props = withDefaults(
         player: () => M3Player,
         playerProps: undefined,
         sync: null,
-        edge: false,
     }
 );
 const syncState = <T>(key: string, get: () => T | undefined, set: (v: T | undefined) => void) =>
@@ -258,9 +247,9 @@ function openOrClose(i: number | null, was: number | null | undefined) {
         else finishClose();
     }
     if (i !== was) resetZoom(false);
-    if (props.edge && i !== null && was == null) {
+    if (i !== null && was == null) {
         chrome.value = true;
-        detailsOpen.value = layout.value === 'side' && sideWanted.value;
+        detailsOpen.value = layout.value === 'side' && sideWanted.value && !props.sync?.mirroring();
     }
     if (i !== null && i >= props.items.length - 3) emit('more');
 }
@@ -268,7 +257,6 @@ function openOrClose(i: number | null, was: number | null | undefined) {
 
 const veil = ref<HTMLElement>();
 const barEl = ref<HTMLElement>();
-const footEl = ref<HTMLElement>();
 /** The dialog's own background and backdrop are see-through: the veil fades instead */
 const flying = ref(false);
 /** The current picture hidden: the tile's thumbnail flies in its place */
@@ -294,11 +282,6 @@ function barClip(): string | undefined {
     if (!bar) return undefined;
     const r = bar.getBoundingClientRect();
     if (!r.height || r.top >= window.innerHeight) return undefined;
-    // A floating bar (AppShell's `floating-bar`): the page shows around it, so only its own shape is cut out
-    if (bar.classList.contains('float')) {
-        const [w, h, c] = [window.innerWidth, window.innerHeight, r.height / 2];
-        return `path(evenodd, "M0 0H${w}V${h}H0Z M${r.left + c} ${r.top}H${r.right - c}A${c} ${c} 0 0 1 ${r.right - c} ${r.bottom}H${r.left + c}A${c} ${c} 0 0 1 ${r.left + c} ${r.top}Z")`;
-    }
     return `inset(0 0 ${Math.max(0, window.innerHeight - r.top)}px 0)`;
 }
 const curBox = () => stage.value?.querySelector<HTMLElement>('.slide.cur .box') ?? null;
@@ -345,6 +328,12 @@ function fly(tile: HTMLImageElement, to: Box, ratio: number, opening: boolean): 
     const { duration, easing } = spring('slowEffects');
     const opts: KeyframeAnimationOptions = { duration, easing: 'linear', fill: 'both' };
     const fade = opening ? [{ opacity: 0 }, { opacity: 1 }] : [{ opacity: 1 }, { opacity: 0 }];
+    // The controls never mix with the page's own (its bar, its buttons): they come once the page is dark,
+    // and are gone before it shows again
+    const gone = 70;
+    const veilOpts = { duration: duration - (opening ? 0 : gone), delay: opening ? 0 : gone, easing };
+    const late = opening ? [{ opacity: 0 }, { opacity: 0, offset: 0.4 }, { opacity: 1 }] : fade;
+    const lateOpts = { duration: opening ? duration : gone, easing: 'linear' };
     // A fixed layer at the viewport's origin, clipped at the bar's top edge. The clone turns absolute
     // inside it: its pixel box is unchanged (the layer sits at 0, 0) and it is reliably clipped.
     const clip = barClip();
@@ -365,8 +354,8 @@ function fly(tile: HTMLImageElement, to: Box, ratio: number, opening: boolean): 
     d.append(wrap ?? clone);
     tile.style.visibility = 'hidden';
     const anims = [clone.animate(frames.clip, opts), img.animate(frames.pic, opts)];
-    for (const e of [veil.value, barEl.value, body.value, footEl.value])
-        if (e) anims.push(e.animate(fade, { duration, easing, fill: 'both' }));
+    if (veil.value) anims.push(veil.value.animate(fade, { ...veilOpts, fill: 'both' }));
+    for (const e of [barEl.value, body.value]) if (e) anims.push(e.animate(late, { ...lateOpts, fill: 'both' }));
     flight = { anims, clone, wrap, tile };
     return Promise.all(anims.map((a) => a.finished));
 }
@@ -502,12 +491,12 @@ function onPlayerChrome(v: boolean) {
     clearTimeout(chromeTimer);
     if (props.sync?.mirroring()) return;
     if (fullscreen.value) chrome.value = v;
-    else if (props.edge && item.value?.kind !== 'image') {
+    else if (item.value?.kind !== 'image') {
         if (v) chrome.value = true;
         else hideChrome();
     }
 }
-// Edge to edge: a video starts by itself and its player hides its controls at once. What floats over
+// A video starts by itself and its player hides its controls at once. What floats over
 // the picture stays long enough to be seen and used, and never goes from under the mouse or the focus.
 const CHROME_MS = 2500;
 let chromeTimer: ReturnType<typeof setTimeout> | undefined;
@@ -519,7 +508,7 @@ function hideChrome() {
     chromeTimer = setTimeout(
         () => {
             // Shown again, or the details opened meanwhile
-            if (!playerChrome && !(detailsOpen.value && layout.value === 'below')) hideChrome();
+            if (!playerChrome && !detailsOver()) hideChrome();
         },
         Math.max(left, 500)
     );
@@ -538,7 +527,7 @@ watch(index, async (i, was) => {
     // The new page is in: its first (or last) item replaces the page slide
     if (turning.value && i !== null) return endTurn(true);
     // From the strip, further than next door: the new one fades in
-    if (!mine && props.edge && i !== null && typeof was === 'number' && Math.abs(i - was) > 1) {
+    if (!mine && i !== null && typeof was === 'number' && Math.abs(i - was) > 1) {
         await nextTick();
         track.value
             ?.querySelector('.slide.cur')
@@ -741,7 +730,7 @@ function onKey(e: KeyboardEvent) {
             (item.value?.kind === 'image' && (e.key === 'ArrowDown' || e.key === 'ArrowUp')))
     )
         jumpPost(e.key === 'PageDown' || e.key === 'ArrowDown' ? 1 : -1);
-    else if (e.key === 'i' && props.edge && slots.details && !e.ctrlKey && !e.metaKey) toggleDetails();
+    else if (e.key === 'i' && slots.details && !e.ctrlKey && !e.metaKey) toggleDetails();
     else if (e.key === 'f' && !e.ctrlKey && !e.metaKey) void toggleFullscreen();
     // A video: its keys (space, K, J, L, M, the digits…) when nothing else takes them
     else if (!(item.value && item.value.kind !== 'image' && videoPlayer.value?.handleKey(e))) return;
@@ -804,7 +793,7 @@ async function leaveFullscreen() {
     await setFullscreen(false);
 }
 const toggleFullscreen = () => (fullscreen.value ? leaveFullscreen() : enterFullscreen());
-// Escape: closes the menu, then leaves full screen, then the viewer
+// Escape, and Back on Android: closes the menu, then full screen, then the details over the picture, then the viewer
 function onCancel(e: Event) {
     if (menuOpen.value) {
         e.preventDefault();
@@ -812,7 +801,7 @@ function onCancel(e: Event) {
     } else if (fullscreen.value) {
         e.preventDefault();
         void leaveFullscreen();
-    } else if (props.edge && detailsOpen.value && layout.value === 'below' && !fold.value) {
+    } else if (detailsOver()) {
         e.preventDefault();
         void showDetails(false);
     } else {
@@ -837,7 +826,7 @@ function clampZoom() {
     zoom.x = Math.min(mx, Math.max(-mx, zoom.x));
     zoom.y = Math.min(my, Math.max(-my, zoom.y));
 }
-/** Edge to edge, a double tap fills the screen with the picture (at least 2×, at most 3.5×) */
+/** A double tap fills the screen with the picture (at least 2×, at most 3.5×) */
 function fillZoom(): number {
     const st = stage.value;
     const b = curBox();
@@ -911,77 +900,103 @@ syncState<{ s: number; x: number; y: number }>(
 
 const sideOk = useSideBySide(1100);
 const viewport = useViewport();
-const layout = computed<'side' | 'below'>(() => (props.side && sideOk.value ? 'side' : 'below'));
+/** The details beside the picture, or over it */
+const layout = computed<'side' | 'over'>(() => (sideOk.value ? 'side' : 'over'));
 /** The fold the split sits on (upright beside, across stacked): the hinge decides, no handle */
 const fold = computed(() => {
     const f = viewport.value.fold;
     return f && (f.dir === 'x') === (layout.value === 'side') ? f : null;
 });
-// The details' share of the room: their height under the picture, their width beside it
-const SPLIT = { below: { min: 0.15, max: 0.7 }, side: { min: 0.2, max: 0.6 } };
-const splitKey = (l: string) => `${kitApp().id}.viewer.split.${l}`;
-function readSplit(l: 'side' | 'below'): number | null {
+/** A wide screen: the actions in the top bar, the picture between the bars */
+const wide = computed(() => viewport.value.w >= 900 && viewport.value.h >= 480 && !fold.value);
+// The details' share of the width, beside the picture
+const SPLIT = { min: 0.2, max: 0.6 };
+const inRange = (v: unknown): v is number => typeof v === 'number' && v >= SPLIT.min && v <= SPLIT.max;
+const splitKey = () => `${kitApp().id}.viewer.split.side`;
+const openKey = () => `${kitApp().id}.viewer.details`;
+function read(key: string): string | null {
     try {
-        const v = Number(localStorage.getItem(splitKey(l)));
-        return v >= SPLIT[l].min && v <= SPLIT[l].max ? v : null;
+        return localStorage.getItem(key);
     } catch {
         return null;
     }
 }
-const splits = reactive<Record<'side' | 'below', number | null>>({
-    below: readSplit('below'),
-    side: readSplit('side'),
-});
-// Following: the driver's, shown but not kept
-const theirSplit = ref<{ l: 'side' | 'below'; r: number | null } | null>(null);
-/** The driver's split on your layout: theirs as is on the same layout (null: the default), else the
- *  same place within each layout's range (a share of the width beside it, of the height below). */
-function mapSplit(t: { l: 'side' | 'below'; r: number | null }, l: 'side' | 'below'): number | null {
-    if (t.r === null || t.l === l) return t.r;
-    const from = SPLIT[t.l];
-    const to = SPLIT[l];
-    const k = Math.min(1, Math.max(0, (t.r - from.min) / (from.max - from.min)));
-    return Math.round((to.min + k * (to.max - to.min)) * 1000) / 1000;
+function keep(key: string, v: string | null) {
+    try {
+        if (v === null) localStorage.removeItem(key);
+        else localStorage.setItem(key, v);
+    } catch {
+        // kept for this visit only
+    }
 }
-// Following: the driver's split, never saved: yours comes back when the session ends
-const split = computed(() => (theirSplit.value ? mapSplit(theirSplit.value, layout.value) : splits[layout.value]));
+const savedSplit = Number(read(splitKey()));
+const mySplit = ref<number | null>(inRange(savedSplit) ? savedSplit : null);
+// Following: the driver's (null: the default), shown but never saved: yours comes back when the session ends
+const theirSplit = ref<{ r: number | null } | null>(null);
+const split = computed(() => (theirSplit.value ? theirSplit.value.r : mySplit.value));
 const splitStyle = computed(() =>
     fold.value ? foldVars(fold.value) : split.value === null ? {} : { '--split': String(split.value) }
 );
-// ---- Edge to edge: the details come and go ----
+// ---- The details come and go ----
 
 const detailsOpen = ref(false);
-/** Beside the picture (a wide screen) they open with the viewer, until put away there */
-const sideWanted = ref(true);
-/** In place: always there without `edge`; on a fold they have their own side of the hinge */
-const detailsOn = computed(
-    () => Boolean(slots.details && item.value) && (!props.edge || detailsOpen.value || fold.value !== null)
-);
+/** Beside the picture they open again with the viewer, if they were left open there */
+const sideWanted = ref(read(openKey()) === '1');
+/** In place; on a fold they always have their own side of the hinge */
+const detailsOn = computed(() => Boolean(slots.details && item.value) && (detailsOpen.value || fold.value !== null));
+/** Over the picture: the rest waits under them */
+const detailsOver = () => detailsOn.value && layout.value === 'over' && !fold.value;
 /** Out of the way, with nothing in it reachable, once its slide out is over */
-const detailsAway = ref(props.edge);
+const detailsAway = ref(true);
 const sheetEl = ref<HTMLElement>();
 let sliding: Animation | null = null;
-async function showDetails(on: boolean) {
-    if (!props.edge || !slots.details || detailsOpen.value === on) return;
-    if (layout.value === 'side') sideWanted.value = on;
-    if (zoom.s > 1) resetZoom();
-    if (on) chrome.value = true;
-    await glideBox(() => (detailsOpen.value = on), 'slowEffects');
+/** Where the finger let go of the panel: its slide out starts there */
+let pulledFrom: string | null = null;
+/** `mine`: asked here, not by a shared screen's driver */
+async function showDetails(on: boolean, mine = true) {
+    if (!slots.details || detailsOpen.value === on) return;
+    if (layout.value === 'side') {
+        if (mine) {
+            sideWanted.value = on;
+            keep(openKey(), on ? '1' : null);
+        }
+        if (zoom.s > 1) resetZoom();
+        if (on) chrome.value = true;
+        // The strip and the next arrow glide to their new place with the picture
+        const mid = (e: Element) => e.getBoundingClientRect().left + e.getBoundingClientRect().width / 2;
+        const movers = [...(body.value?.querySelectorAll<HTMLElement>('.floor, .nav.next') ?? [])];
+        const was = movers.map(mid);
+        const glide = glideBox(() => (detailsOpen.value = on), 'slowEffects');
+        await nextTick();
+        if (!reducedMotion())
+            movers.forEach((e, k) => {
+                const dx = was[k]! - mid(e);
+                if (dx)
+                    animate(e, [{ transform: `translateX(${dx}px)` }, { transform: 'none' }], 'slowEffects', {
+                        fill: 'none',
+                    });
+            });
+        return glide;
+    }
+    detailsOpen.value = on;
+    await nextTick();
+    // The panel takes the keys, and hands them back to the viewer
+    (on ? sheetEl.value : el.value)?.focus({ preventScroll: true });
 }
 const toggleDetails = () => void showDetails(!detailsOpen.value);
 watch(
     detailsOn,
     async (on, was) => {
-        if (!props.edge) return void (detailsAway.value = false);
         const s = sheetEl.value;
         // Where a slide under way is, so turning back half-way starts from there
-        const from = sliding && s ? getComputedStyle(s).translate : null;
+        const from = pulledFrom ?? (sliding && s ? getComputedStyle(s).translate : null);
+        pulledFrom = null;
         sliding?.cancel();
         sliding = null;
         detailsAway.value = !on;
         // Closing the viewer, or opening it with the details beside: they fade with it
         if (!s || index.value === null || was === undefined || flying.value || reducedMotion()) return;
-        const out = layout.value === 'side' ? 'calc(100% + 24px) 0px' : '0px 100%';
+        const out = layout.value === 'side' ? 'calc(100% + 24px) 0px' : '100% 0px';
         detailsAway.value = false;
         await nextTick();
         const a = animate(
@@ -1004,67 +1019,39 @@ watch(
 );
 
 const body = ref<HTMLElement>();
-function setSplit(r: number | null, keep = true) {
-    const l = layout.value;
-    splits[l] = r === null ? null : Math.round(Math.min(SPLIT[l].max, Math.max(SPLIT[l].min, r)) * 1000) / 1000;
-    if (!keep) return;
-    try {
-        if (splits[l] === null) localStorage.removeItem(splitKey(l));
-        else localStorage.setItem(splitKey(l), String(splits[l]));
-    } catch {
-        // kept for this visit only
-    }
+function setSplit(r: number | null, save = true) {
+    mySplit.value = r === null ? null : Math.round(Math.min(SPLIT.max, Math.max(SPLIT.min, r)) * 1000) / 1000;
+    if (save) keep(splitKey(), mySplit.value === null ? null : String(mySplit.value));
 }
 let splitting: number | null = null;
-// Edge to edge, the handle let go near the bottom puts the details away: the size they had is kept
-let splitWas: number | null = null;
-let splitAt: number | null = null;
-// Where the finger caught the handle, from the sheet's edge: the edge keeps that distance from the
-// finger instead of jumping to it (the grip sits inside the sheet, below its top)
+// Where the finger caught the line, from the card's edge: the edge keeps that distance from the finger
 let grab = 0;
-function sheetBox() {
-    return body.value?.querySelector<HTMLElement>('.sheet')?.getBoundingClientRect();
-}
 function splitDown(e: PointerEvent) {
     (e.currentTarget as HTMLElement).setPointerCapture(e.pointerId);
     splitting = e.pointerId;
-    splitWas = splits[layout.value];
-    splitAt = null;
-    const d = sheetBox();
-    grab = !d ? 0 : layout.value === 'side' ? e.clientX - d.left : e.clientY - d.top;
+    grab = e.clientX - (sheetEl.value?.getBoundingClientRect().left ?? e.clientX);
     e.stopPropagation();
 }
 function splitMove(e: PointerEvent) {
     if (splitting !== e.pointerId) return;
     const r = body.value?.getBoundingClientRect();
-    const d = sheetBox();
-    if (!r || !d) return;
-    // The sheet's far edge stays put (the card's right, the sheet's bottom); the near edge follows the finger
-    splitAt =
-        layout.value === 'side' ? (d.right - (e.clientX - grab)) / r.width : (d.bottom - (e.clientY - grab)) / r.height;
-    setSplit(splitAt, false);
+    const d = sheetEl.value?.getBoundingClientRect();
+    // The card's right edge stays put, its left one follows the finger
+    if (r && d) setSplit((d.right - (e.clientX - grab)) / r.width, false);
 }
 function splitUp(e: PointerEvent) {
     if (splitting !== e.pointerId) return;
     splitting = null;
-    if (props.edge && layout.value === 'below' && splitAt !== null && splitAt < 0.25) {
-        const was = splitWas;
-        void showDetails(false).then(() => setTimeout(() => setSplit(was), 400));
-        return;
-    }
-    setSplit(splits[layout.value]);
+    setSplit(mySplit.value);
 }
-/** Where the details stand now (auto height: measured) */
+/** Where the details stand now (the default width: measured) */
 function currentSplit(): number {
     const r = body.value?.getBoundingClientRect();
-    const d = body.value?.querySelector<HTMLElement>('.sheet')?.getBoundingClientRect();
-    if (!r || !d) return 0.4;
-    return layout.value === 'side' ? d.width / r.width : d.height / r.height;
+    const d = sheetEl.value?.getBoundingClientRect();
+    return r && d ? d.width / r.width : 0.3;
 }
 function splitKey2(e: KeyboardEvent) {
-    const grow: Record<string, number> =
-        layout.value === 'side' ? { ArrowLeft: 1, ArrowRight: -1 } : { ArrowUp: 1, ArrowDown: -1 };
-    const d = grow[e.key];
+    const d = { ArrowLeft: 1, ArrowRight: -1 }[e.key];
     if (d) {
         e.preventDefault();
         e.stopPropagation();
@@ -1074,12 +1061,57 @@ function splitKey2(e: KeyboardEvent) {
         setSplit(null);
     }
 }
-syncState<{ l: 'side' | 'below'; r: number | null }>(
+syncState<number | null>(
     'viewer.split',
     // The default (never dragged) goes too, as null: a follower then sees the default, not their own
-    () => (open() && slots.details ? { l: layout.value, r: split.value } : undefined),
-    (v) => (theirSplit.value = v ?? null)
+    () => (open() && slots.details && layout.value === 'side' ? split.value : undefined),
+    (v) => (theirSplit.value = v === null || inRange(v) ? { r: v } : null)
 );
+syncState<boolean>(
+    'viewer.details',
+    // Beside the picture only: a phone following a wide screen keeps its picture uncovered
+    () => (open() && slots.details && layout.value === 'side' ? detailsOpen.value : undefined),
+    (v) => v !== undefined && layout.value === 'side' && void showDetails(v, false)
+);
+
+// ---- The panel over the picture: a swipe to the right puts it away ----
+
+let pull: { id: number; x: number; y: number; on: boolean; dx: number; t: number; v: number } | null = null;
+function panelDown(e: PointerEvent) {
+    if (e.pointerType === 'mouse' || !detailsOver() || pull) return;
+    pull = { id: e.pointerId, x: e.clientX, y: e.clientY, on: false, dx: 0, t: e.timeStamp, v: 0 };
+}
+function panelMove(e: PointerEvent) {
+    const p = pull;
+    if (!p || p.id !== e.pointerId) return;
+    const dx = e.clientX - p.x;
+    if (!p.on) {
+        if (Math.abs(e.clientY - p.y) > 10) return void (pull = null);
+        if (dx < 10) return;
+        p.on = true;
+        p.x = e.clientX;
+        sheetEl.value?.setPointerCapture(e.pointerId);
+        return;
+    }
+    p.v = (dx - p.dx) / Math.max(1, e.timeStamp - p.t);
+    p.t = e.timeStamp;
+    p.dx = Math.max(0, dx);
+    if (sheetEl.value) sheetEl.value.style.translate = `${p.dx}px 0px`;
+}
+function panelUp(e: PointerEvent) {
+    const p = pull;
+    const s = sheetEl.value;
+    if (!p || p.id !== e.pointerId) return;
+    pull = null;
+    if (!p.on || !s) return;
+    const from = `${p.dx}px 0px`;
+    s.style.translate = '';
+    if (e.type === 'pointerup' && (p.dx > 80 || p.v > 0.4)) {
+        pulledFrom = from;
+        void showDetails(false);
+    } else if (!reducedMotion())
+        animate(s, [{ translate: from }, { translate: '0px 0px' }], 'defaultSpatial', { fill: 'none' });
+}
 
 // ---- Pointers: swipe, pull down, taps, pinch ----
 
@@ -1155,12 +1187,8 @@ function move(e: PointerEvent) {
     if (pinch && pointers.size >= 2) {
         const [a, b] = [...pointers.values()] as [{ x: number; y: number }, { x: number; y: number }];
         const s = Math.min(5, Math.max(1, (pinch.s * Math.hypot(a.x - b.x, a.y - b.y)) / pinch.d));
-        if (!props.edge && !fullscreen.value && s > 1.05) void enterFullscreen();
-        // The controls leave the picture alone; the details close first
-        if (props.edge && s > 1.05) {
-            if (detailsOpen.value && layout.value === 'below') void showDetails(false);
-            chrome.value = false;
-        }
+        // The controls leave the picture alone
+        if (s > 1.05) chrome.value = false;
         const st = stage.value!.getBoundingClientRect();
         const cx = pinch.mx - st.left - st.width / 2;
         const cy = pinch.my - st.top - st.height / 2;
@@ -1205,20 +1233,15 @@ function move(e: PointerEvent) {
         // Up and down go from post to post (down at the first post still closes, below)
         setTrack(0, dy * 0.6);
     } else if (d.axis === 'y' && dy < 0 && canPullUp()) {
-        // Up: the details are under there
-        setTrack(0, rubberBand(dy, 260));
-    } else if (d.axis === 'y' && dy > 0 && detailsBelow()) {
-        // Down with the details up: they go first
+        // Up: it brings the details
         setTrack(0, rubberBand(dy, 260));
     } else if (d.axis === 'y' && dy > 0) {
         setTrack(0, dy * 0.6);
         if (stage.value) stage.value.style.opacity = String(Math.max(0.4, 1 - dy / 600));
     }
 }
-/** Edge to edge: a swipe up has details to bring */
-const canPullUp = () =>
-    props.edge && Boolean(slots.details) && !detailsOpen.value && layout.value === 'below' && !fold.value;
-const detailsBelow = () => props.edge && detailsOpen.value && layout.value === 'below' && !fold.value;
+/** A swipe up has details to bring */
+const canPullUp = () => Boolean(slots.details) && !detailsOn.value;
 function up(e: PointerEvent) {
     if (!pointers.has(e.pointerId)) return;
     pointers.delete(e.pointerId);
@@ -1227,7 +1250,7 @@ function up(e: PointerEvent) {
         if (pointers.size < 2) pinch = null;
         if (zoom.s < 1.05) {
             resetZoom();
-            if (props.edge) chrome.value = true;
+            chrome.value = true;
         }
         // The finger left on screen doesn't start a swipe
         drag = null;
@@ -1251,9 +1274,9 @@ function up(e: PointerEvent) {
     if (!moved && d.onPlayer && videoPlayer.value) return videoPlayer.value.tap(e);
     if (!moved) return tap(e);
     if (zoom.s > 1 || e.pointerType === 'mouse') return;
-    if (d.axis === 'y' && (dy < 0 ? canPullUp() : detailsBelow())) {
+    if (d.axis === 'y' && dy < 0 && canPullUp()) {
         settle(0, rubberBand(dy, 260));
-        if (Math.abs(dy) > 60 || Math.abs(d.vy) > 0.4) void showDetails(dy < 0);
+        if (Math.abs(dy) > 60 || Math.abs(d.vy) > 0.4) void showDetails(true);
         return;
     }
     const st = stage.value;
@@ -1286,20 +1309,18 @@ function cancel(e: PointerEvent) {
     drag = null;
     dotsDrag.value = null;
 }
-/** A tap: double (full screen, or zoom in full screen) or single (bars back, or the tap zones). */
+/** A tap: double (zoom) or single (the controls come and go, or the tap zones). */
 function tap(e: PointerEvent) {
     const now = performance.now();
     if (now - lastTap < 300) {
         lastTap = 0;
         clearTimeout(tapTimer);
-        if (props.edge && detailsBelow()) return void showDetails(false);
-        if (!fullscreen.value && !props.edge) void enterFullscreen();
-        else if (zoom.s > 1) {
+        if (zoom.s > 1) {
             resetZoom();
-            if (props.edge) chrome.value = true;
+            chrome.value = true;
         } else {
-            zoomTo(props.edge ? fillZoom() : 2, e.clientX, e.clientY);
-            if (props.edge) chrome.value = false;
+            zoomTo(fillZoom(), e.clientX, e.clientY);
+            chrome.value = false;
         }
         return;
     }
@@ -1315,8 +1336,7 @@ function tap(e: PointerEvent) {
             if (third < 1 / 3 && canGo(-1)) return zone('prev');
             if (third > 2 / 3 && canGo(1)) return zone('next');
         }
-        if (detailsBelow()) void showDetails(false);
-        else if (fullscreen.value || props.edge) chrome.value = !chrome.value;
+        chrome.value = !chrome.value;
     }, 300);
 }
 function zone(d: 'prev' | 'next') {
@@ -1325,14 +1345,8 @@ function zone(d: 'prev' | 'next') {
     void go(d === 'next' ? 1 : -1);
 }
 
-// ---- The "more" menu (phones) ----
+// ---- The ⋮ menu ----
 
-const narrow = ref(false);
-const mq = window.matchMedia('(max-width: 600px)');
-narrow.value = mq.matches;
-const onMq = () => (narrow.value = mq.matches);
-mq.addEventListener('change', onMq);
-onBeforeUnmount(() => mq.removeEventListener('change', onMq));
 const menuOpen = ref(false);
 const menuBtn = ref<HTMLElement>();
 function outside(e: PointerEvent) {
@@ -1341,9 +1355,9 @@ function outside(e: PointerEvent) {
     if (!t.closest('.vmenu') && !menuBtn.value?.contains(t)) menuOpen.value = false;
 }
 
-// ---- Edge to edge: the strip, and a video's toolbar kept above the actions ----
+// ---- The strip, and a video's toolbar in the bar of actions ----
 
-const stripOn = computed(() => props.edge && props.items.length > 1 && viewport.value.h >= 480);
+const stripOn = computed(() => props.items.length > 1 && viewport.value.h >= 480);
 function scrub(n: number | null) {
     if (scrubAt.value === null && n !== null) {
         resetZoom(false);
@@ -1361,7 +1375,7 @@ async function pick(n: number) {
     }
     scrubAt.value = null;
 }
-// Edge to edge, a video's controls are a line at the top of the bar of actions: one piece, which
+// A video's controls are a line at the top of the bar of actions: one piece, which
 // unfolds for a video and folds back for a photo
 const playerEl = ref<HTMLElement>();
 const deckSpring = (() => {
@@ -1369,18 +1383,32 @@ const deckSpring = (() => {
     return { '--t-sp': `${reducedMotion() ? 0 : duration}ms`, '--ease-sp': easing };
 })();
 const playerRow = computed(() => Boolean(item.value && item.value.kind !== 'image'));
+/** The dock has something: the app's, its actions, or the Details button */
+const dockOn = computed(() => Boolean(slots.dock || slots.actions || slots.details));
+/** On a wide screen, the room an item leaves to the controls under it */
+const clearOf = (it: ViewerItem | undefined) =>
+    16 + (stripOn.value ? 72 : 0) + (it && it.kind !== 'image' ? 66 : 0) + (slots.footer ? 44 : 0);
 /** How much of a video's box the bar and the strip cover (its big play button keeps clear of them) */
 function lift(it: ViewerItem): string {
     const r = ratioOf(it);
-    if (!props.edge || fullscreen.value || it.kind === 'image' || detailsBelow()) return '0px';
-    const { w: vw, h } = viewport.value;
-    // Beside the details (--sheet-w), the picture has the rest of the width
-    const beside = layout.value === 'side' && detailsOpen.value && !fold.value;
-    const w = beside ? vw - 32 - (split.value === null ? Math.min(400, vw * 0.45) : split.value * vw) : vw;
+    if (wide.value || fullscreen.value || it.kind === 'image') return '0px';
+    const { w, h } = viewport.value;
     const gap = r ? Math.max(0, h - w / r) / 2 : 0;
     return `${Math.round(Math.max(0, (stripOn.value ? 212 : 144) - gap))}px`;
 }
+// The height the bottom controls take, for the app's overlay (--mv-floor)
+const floorEl = ref<HTMLElement>();
+const floorH = ref(0);
+const floorSize = new ResizeObserver(() => (floorH.value = floorEl.value?.offsetHeight ?? 0));
+watch(floorEl, (e, was) => {
+    if (was) floorSize.unobserve(was);
+    if (e) floorSize.observe(e);
+    else floorH.value = 0;
+});
+onBeforeUnmount(() => floorSize.disconnect());
 
+/** The item's title; none past the last item or while a page turns */
+const named = computed(() => (atEnd.value || turning.value ? null : item.value?.title || null));
 const countText = computed(() => {
     if (shown.value === null) return '';
     if (atEnd.value) return props.countLabel || kt('mvEnd');
@@ -1397,14 +1425,16 @@ const progressValue = computed(() =>
         class="viewer"
         :class="{
             full: fullscreen,
-            bare: (fullscreen || edge) && !chrome,
+            bare: !chrome,
+            wide,
             side: layout === 'side',
             'fold-x': fold?.dir === 'x',
             'fold-y': fold?.dir === 'y',
             flying,
-            edge,
-            open: edge && detailsOn,
+            open: detailsOn,
         }"
+        :style="{ '--mv-floor': `${floorH + 16}px` }"
+        tabindex="-1"
         :aria-label="kt('mvViewer')"
         @close="index = null"
         @cancel="onCancel"
@@ -1412,24 +1442,49 @@ const progressValue = computed(() =>
         @pointerdown.capture="outside"
     >
         <div ref="veil" class="veil" aria-hidden="true" />
-        <header ref="barEl" class="bar" :style="edge ? darkRoles : undefined">
-            <button v-tip="kt('close')" type="button" class="icon-btn st" :aria-label="kt('close')" @click="close">
-                <Icon :name="edge ? 'back' : 'close'" />
+        <header ref="barEl" class="bar" :style="darkRoles" :inert="!chrome || detailsOver()">
+            <button
+                v-tip="kt('close')"
+                type="button"
+                class="icon-btn st glass"
+                :aria-label="kt('close')"
+                @click="close"
+            >
+                <Icon name="back" />
             </button>
-            <span v-if="edge" class="pill"
+            <span class="pill"
                 ><slot name="title" :item="item" :index="shown"
-                    ><span class="ellipsis">{{ item?.title ?? countText }}</span></slot
+                    ><span class="ellipsis">{{ named ?? countText }}</span
+                    ><span v-if="named && total > 1" class="place">{{ countText }}</span></slot
                 ></span
             >
-            <span v-else class="title ellipsis">{{ atEnd || turning ? '' : (item?.title ?? '') }}</span>
-            <span v-if="!edge && shown !== null" class="count small"
-                ><RollingText v-if="!atEnd" :text="countText" /><template v-else>{{ countText }}</template></span
-            >
             <span class="acts">
-                <slot name="actions" :item="item" :index="index" />
-                <slot v-if="!narrow" name="more" :item="item" :index="index" :in-menu="false" />
+                <!-- A wide screen has room for the actions up here -->
+                <span v-if="wide && dockOn && item" class="dock" role="toolbar" :aria-label="kt('mvActions')">
+                    <slot
+                        name="dock"
+                        :item="item"
+                        :index="shown"
+                        :details-open="detailsOpen"
+                        :toggle-details="toggleDetails"
+                    >
+                        <slot name="actions" :item="item" :index="index" />
+                        <button
+                            v-if="$slots.details"
+                            v-tip="kt('mvDetails')"
+                            type="button"
+                            class="icon-btn st"
+                            :class="{ on: detailsOpen }"
+                            :aria-label="kt('mvDetails')"
+                            :aria-expanded="detailsOpen"
+                            @click="toggleDetails"
+                        >
+                            <Icon name="info" :filled="detailsOpen" />
+                        </button>
+                    </slot>
+                </span>
                 <button
-                    v-if="!edge || !narrow"
+                    v-if="wide"
                     v-tip="fullscreen ? kt('mvLeaveFullScreen') : kt('mvFullScreen')"
                     type="button"
                     class="icon-btn st"
@@ -1439,7 +1494,7 @@ const progressValue = computed(() =>
                     <Icon :name="fullscreen ? 'fullscreenExit' : 'fullscreen'" />
                 </button>
                 <button
-                    v-if="narrow && $slots.more && item"
+                    v-if="$slots.more && item"
                     ref="menuBtn"
                     v-tip="kt('mvMore')"
                     type="button"
@@ -1456,20 +1511,16 @@ const progressValue = computed(() =>
             /></span>
         </header>
         <Transition name="vmenu">
-            <div v-if="narrow && menuOpen && item" class="vmenu" role="menu" @click="menuOpen = false">
+            <div v-if="menuOpen && item" class="vmenu" role="menu" @click="menuOpen = false">
                 <slot name="more" :item="item" :index="index" :in-menu="true" />
             </div>
         </Transition>
 
-        <div
-            ref="body"
-            class="body"
-            :class="{ split: split !== null && !fold, 'has-sheet': detailsOn }"
-            :style="splitStyle"
-        >
+        <div ref="body" class="body" :class="{ split: split !== null && !fold }" :style="splitStyle">
             <div
                 ref="stage"
                 class="stage"
+                :inert="detailsOver()"
                 @pointerdown="down"
                 @pointermove="move"
                 @pointerup="up"
@@ -1482,7 +1533,10 @@ const progressValue = computed(() =>
                         :key="n"
                         class="slide"
                         :class="{ cur: n === shown }"
-                        :style="{ transform: `translateX(calc(${n - (shown ?? 0)} * (100% + ${GAP}px)))` }"
+                        :style="{
+                            transform: `translateX(calc(${n - (shown ?? 0)} * (100% + ${GAP}px)))`,
+                            '--clear': `${clearOf(items[n])}px`,
+                        }"
                         :aria-hidden="n !== shown"
                     >
                         <div v-if="n >= items.length" class="end-slide"><slot name="end" /></div>
@@ -1525,8 +1579,8 @@ const progressValue = computed(() =>
                                     :key="items[n]!.src"
                                     :ref="setPlayer(n)"
                                     class="pic in vid"
-                                    :style="edge ? { ...darkRoles, '--m3p-bottom': lift(items[n]!) } : undefined"
-                                    :bar-in="edge ? (playerEl ?? null) : undefined"
+                                    :style="{ ...darkRoles, '--m3p-bottom': lift(items[n]!) }"
+                                    :bar-in="playerEl ?? null"
                                     v-bind="playerProps?.(items[n]!) ?? {}"
                                     :source="sourceOf(items[n]!)"
                                     :poster="items[n]!.poster"
@@ -1590,6 +1644,48 @@ const progressValue = computed(() =>
                     <Icon name="chevronRight" :size="28" />
                 </button>
             </div>
+            <!-- What you do with the picture, near the thumb -->
+            <div v-if="item" ref="floorEl" class="floor" :style="darkRoles" :inert="!chrome || detailsOver()">
+                <div v-if="$slots.footer" class="foot"><slot name="footer" :item="item" :index="index" /></div>
+                <ViewerStrip
+                    v-if="stripOn"
+                    :items="items"
+                    :index="index ?? closingAt ?? 0"
+                    @scrub="scrub"
+                    @pick="pick"
+                />
+                <div
+                    class="deck"
+                    :class="{ playing: playerRow, hollow: !playerRow && (wide || !dockOn) }"
+                    :style="deckSpring"
+                >
+                    <div ref="playerEl" class="player-row" :inert="!playerRow" />
+                    <div v-if="!wide && dockOn" class="dock" role="toolbar" :aria-label="kt('mvActions')">
+                        <slot
+                            name="dock"
+                            :item="item"
+                            :index="shown"
+                            :details-open="detailsOpen"
+                            :toggle-details="toggleDetails"
+                        >
+                            <slot name="actions" :item="item" :index="index" />
+                            <button
+                                v-if="$slots.details"
+                                v-tip="kt('mvDetails')"
+                                type="button"
+                                class="icon-btn st"
+                                :class="{ on: detailsOpen }"
+                                :aria-label="kt('mvDetails')"
+                                :aria-expanded="detailsOpen"
+                                @click="toggleDetails"
+                            >
+                                <Icon name="info" :filled="detailsOpen" />
+                            </button>
+                        </slot>
+                    </div>
+                </div>
+            </div>
+            <div class="dim" :class="{ on: detailsOver() }" aria-hidden="true" @click="showDetails(false)" />
             <div
                 v-if="$slots.details && item"
                 ref="sheetEl"
@@ -1597,18 +1693,25 @@ const progressValue = computed(() =>
                 :class="{ away: detailsAway }"
                 :inert="!detailsOn"
                 :style="darkRoles"
+                role="region"
+                tabindex="-1"
+                :aria-label="kt('mvDetails')"
+                @pointerdown="panelDown"
+                @pointermove="panelMove"
+                @pointerup="panelUp"
+                @pointercancel="panelUp"
             >
                 <div
-                    v-if="!fold"
+                    v-if="layout === 'side' && !fold"
                     v-tip="kt('mvDragToResize')"
                     class="splitter no-swipe"
                     role="separator"
                     tabindex="0"
-                    :aria-orientation="layout === 'side' ? 'vertical' : 'horizontal'"
+                    aria-orientation="vertical"
                     :aria-label="kt('mvResize')"
-                    :aria-valuenow="Math.round((split ?? 0.4) * 100)"
-                    aria-valuemin="15"
-                    aria-valuemax="70"
+                    :aria-valuenow="Math.round((split ?? 0.3) * 100)"
+                    aria-valuemin="20"
+                    aria-valuemax="60"
                     @pointerdown="splitDown"
                     @pointermove="splitMove"
                     @pointerup="splitUp"
@@ -1618,34 +1721,21 @@ const progressValue = computed(() =>
                 >
                     <span class="grip" />
                 </div>
+                <div v-if="!fold" class="sheet-head">
+                    <h2>{{ kt('mvDetails') }}</h2>
+                    <button
+                        v-tip="kt('close')"
+                        type="button"
+                        class="icon-btn st"
+                        :aria-label="kt('close')"
+                        @click="showDetails(false)"
+                    >
+                        <Icon name="close" />
+                    </button>
+                </div>
                 <div class="details"><slot name="details" :item="item" :index="shown" /></div>
             </div>
-            <!-- Edge to edge: what you do with the picture, near the thumb -->
-            <div v-if="edge && item" class="floor" :style="darkRoles" :inert="!chrome || (detailsBelow() && !fold)">
-                <ViewerStrip
-                    v-if="stripOn"
-                    :items="items"
-                    :index="index ?? closingAt ?? 0"
-                    @scrub="scrub"
-                    @pick="pick"
-                />
-                <div class="deck" :class="{ playing: playerRow }" :style="deckSpring">
-                    <div ref="playerEl" class="player-row" :inert="!playerRow" />
-                    <div v-if="$slots.dock" class="dock" role="toolbar" :aria-label="kt('mvActions')">
-                        <slot
-                            name="dock"
-                            :item="item"
-                            :index="shown"
-                            :details-open="detailsOpen"
-                            :toggle-details="toggleDetails"
-                        />
-                    </div>
-                </div>
-            </div>
         </div>
-        <footer v-if="$slots.footer && item" ref="footEl" class="foot">
-            <slot name="footer" :item="item" :index="index" />
-        </footer>
     </dialog>
 </template>
 
@@ -1661,12 +1751,12 @@ const progressValue = computed(() =>
     background: var(--stage);
     color: var(--on-stage);
     display: none;
-    flex-direction: column;
     overscroll-behavior: contain;
     overflow: hidden;
+    outline: none;
 }
 .viewer[open] {
-    display: flex;
+    display: block;
 }
 .viewer::backdrop {
     background: var(--stage);
@@ -1688,59 +1778,95 @@ const progressValue = computed(() =>
 .hide-cur .slide.cur .box {
     visibility: hidden;
 }
-/* The bar: in the flow, the picture starts under it. Full screen: over the picture, and gone
-   until a tap brings it back */
+/* Round buttons and the title's pill at the top, 12 px from the edges, on the dark surface let through a
+   little. They come and go with the controls at the bottom (a tap), sliding a little way out. */
 .bar {
-    position: relative;
+    position: absolute;
+    inset: 0 0 auto;
     z-index: 3;
-    flex: none;
-    display: flex;
+    display: grid;
+    grid-template-columns: minmax(max-content, 1fr) minmax(0, auto) minmax(max-content, 1fr);
     align-items: center;
-    gap: 4px;
-    min-height: 52px;
-    padding: max(6px, env(safe-area-inset-top)) 6px 6px 4px;
-    background: var(--stage);
+    gap: 8px;
+    padding: calc(12px + env(safe-area-inset-top)) 12px 0;
+    pointer-events: none;
     transition:
         opacity 0.2s var(--ease),
         translate 0.25s var(--ease-decel);
 }
-.full .bar {
-    position: absolute;
-    inset: 0 0 auto;
-    background: linear-gradient(color-mix(in srgb, var(--stage) 70%, transparent), transparent);
+.bar > * {
+    pointer-events: auto;
 }
 .bare .bar {
     opacity: 0;
     translate: 0 -12px;
+}
+.bare .bar > * {
     pointer-events: none;
 }
 .bar .icon-btn,
 .bar :deep(.icon-btn) {
+    width: 44px;
+    height: 44px;
+    border-radius: 22px;
     color: var(--on-stage);
 }
-.title {
-    flex: 1;
-    min-width: 0;
-    font-size: 15px;
-    padding-left: 2px;
+.bar :deep(.icon-btn.on) {
+    color: var(--primary);
 }
-.count {
-    flex: none;
-    opacity: 0.8;
-    font-variant-numeric: tabular-nums;
-    padding: 0 4px;
+.glass,
+.acts,
+.pill,
+.foot,
+.deck {
+    background: color-mix(in srgb, var(--sc) 96%, transparent);
 }
 .acts {
+    justify-self: end;
     display: flex;
     align-items: center;
-    gap: 2px;
-    flex: none;
+    border-radius: 22px;
+}
+.acts:not(:has(> *)) {
+    display: none;
+}
+.pill {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    box-sizing: border-box;
+    min-width: 0;
+    max-width: 100%;
+    height: 44px;
+    padding: 0 18px;
+    border-radius: 22px;
+    color: var(--on-stage);
+    font-size: 14px;
+    font-weight: 600;
+    line-height: 1.25;
+    white-space: nowrap;
+}
+.pill :deep(> *) {
+    max-width: 100%;
+}
+.place {
+    font-size: 12px;
+    font-weight: 500;
+    font-variant-numeric: tabular-nums;
+}
+/* A wide screen: the title beside Back, the actions on the right */
+.wide .bar {
+    grid-template-columns: auto minmax(0, 1fr) auto;
+    padding: calc(12px + env(safe-area-inset-top)) 16px 0;
+}
+.wide .pill {
+    justify-self: start;
+    align-items: flex-start;
 }
 .progress {
     position: absolute;
-    left: 0;
-    right: 0;
-    bottom: 0;
+    inset: 0 0 auto;
     height: 3px;
     background: color-mix(in srgb, var(--on-stage) 14%, transparent);
 }
@@ -1751,12 +1877,12 @@ const progressValue = computed(() =>
     transform-origin: left;
     transition: transform 0.35s var(--ease-decel);
 }
-/* The "more" menu of a phone: under the bar, on the right */
+/* The ⋮ menu: under the bar, on the right */
 .vmenu {
     position: absolute;
     z-index: 4;
-    top: calc(max(6px, env(safe-area-inset-top)) + 48px);
-    right: 8px;
+    top: calc(64px + env(safe-area-inset-top));
+    right: 12px;
     min-width: 200px;
     display: flex;
     flex-direction: column;
@@ -1800,88 +1926,12 @@ const progressValue = computed(() =>
 .vmenu-leave-to {
     opacity: 0;
 }
-.body {
-    flex: 1;
-    min-height: 0;
-    display: flex;
-    flex-direction: column;
-}
-/* Side by side (lib/sideBySide.ts decides): the details on a card at the right, 16 px from the edges;
-   the stage and the slides run on under it (the picture and the arrows keep to its left). Narrower
-   than the old desktop width, the card takes at most 45 % */
-.side .body {
-    position: relative;
-    flex-direction: row;
-    --sheet-w: min(400px, 45%);
-}
-.side .body.split {
-    --sheet-w: calc(var(--split) * 100%);
-}
-.side .sheet {
+.body,
+.stage {
     position: absolute;
-    top: 0;
-    right: 16px;
-    bottom: 16px;
-    width: var(--sheet-w);
-    height: auto;
-    max-height: none;
-    margin: 0;
-    border-radius: 28px;
-}
-.side .body.split .sheet {
-    height: auto;
-}
-.side .has-sheet .slide {
-    padding: 0 calc(var(--sheet-w) + 32px) 0 0;
-}
-.side .has-sheet .next {
-    right: calc(var(--sheet-w) + 24px);
-}
-.side .splitter {
-    position: absolute;
-    inset: 0 auto 0 0;
-    width: 16px;
-    height: auto;
-    cursor: col-resize;
-}
-.side .splitter .grip {
-    width: 4px;
-    height: 40px;
-}
-.side .details {
-    padding: 16px 20px 16px 24px;
-}
-/* A fold with the hinge upright (lib/fold.ts): the card on the second side, 16 px inside it; the
-   picture on the first, up to the hinge */
-.fold-x .body {
-    --sheet-w: calc(100% - var(--fold-b) - 32px);
-}
-.fold-x .has-sheet .slide {
-    padding-right: calc(100% - var(--fold-a));
-}
-.fold-x .has-sheet .next {
-    right: calc(100% - var(--fold-a) + 8px);
-}
-.fold-x .details {
-    padding-left: 20px;
-}
-/* A fold with the hinge across (tabletop): the picture above it, the details filling the lower side */
-.fold-y .sheet {
-    box-sizing: border-box;
-    max-height: none;
-    height: calc(100dvh - var(--fold-a));
-    margin-top: 0;
-    padding-top: calc(var(--fold-b) - var(--fold-a) + 12px);
-    border-radius: 0;
-}
-.fold-y .has-sheet .slide {
-    padding-bottom: 0;
+    inset: 0;
 }
 .stage {
-    position: relative;
-    flex: 1;
-    min-width: 0;
-    min-height: 0;
     overflow: hidden;
     touch-action: none;
     user-select: none;
@@ -1898,6 +1948,30 @@ const progressValue = computed(() =>
     display: grid;
     place-items: center;
     container-type: size;
+}
+/* A wide screen: between the bars, clear of what this item's controls take (--clear) */
+.wide:not(.full) .slide {
+    top: calc(68px + env(safe-area-inset-top));
+    bottom: var(--clear);
+}
+/* Beside the details, up to their card */
+.body {
+    --mv-mid: 50%;
+}
+.side.open:not(.full) .body {
+    --mv-mid: calc(50% - var(--sheet-w) / 2 - 16px);
+}
+.fold-x .body {
+    --mv-mid: calc(var(--fold-a) / 2);
+}
+.side.open:not(.full) .slide {
+    padding-right: calc(var(--sheet-w) + 32px);
+}
+.fold-x .slide {
+    padding-right: calc(100% - var(--fold-a));
+}
+.fold-y .slide {
+    bottom: calc(100dvh - var(--fold-a));
 }
 /* The box: the item's shape (when known) fitted in the stage; both pictures fill it the same way,
    so the full one replaces the low one without moving */
@@ -1979,35 +2053,25 @@ const progressValue = computed(() =>
     font-size: 15px;
     color: color-mix(in srgb, var(--on-stage) 80%, transparent);
 }
-/* The one-line footer: the top bar's twin under the picture (same surface, height and type), never
-   resized; in full screen it comes and goes with the bar */
+/* One line over the actions */
 .foot {
-    position: relative;
-    z-index: 3;
-    flex: none;
     display: flex;
     align-items: center;
     gap: 8px;
-    min-height: 52px;
-    padding: 6px 16px max(6px, env(safe-area-inset-bottom));
-    background: var(--stage);
-    font-size: 15px;
+    box-sizing: border-box;
+    max-width: 100%;
+    height: 32px;
+    padding: 0 14px;
+    border-radius: 16px;
+    color: var(--on-stage);
+    font-size: 13px;
+    font-weight: 500;
     white-space: nowrap;
     overflow: hidden;
     text-overflow: ellipsis;
-    transition:
-        opacity 0.2s var(--ease),
-        translate 0.25s var(--ease-decel);
 }
-.full .foot {
-    position: absolute;
-    inset: auto 0 0;
-    background: linear-gradient(transparent, color-mix(in srgb, var(--stage) 70%, transparent));
-}
-.bare .foot {
-    opacity: 0;
-    translate: 0 12px;
-    pointer-events: none;
+.foot:not(:has(> *)) {
+    display: none;
 }
 .zone {
     position: absolute;
@@ -2041,7 +2105,7 @@ const progressValue = computed(() =>
     height: 48px;
     border: none;
     border-radius: 24px;
-    background: color-mix(in srgb, var(--stage) 45%, transparent);
+    background: color-mix(in srgb, var(--stage) 55%, transparent);
     color: var(--on-stage);
     cursor: pointer;
     transition: opacity 0.2s var(--ease);
@@ -2052,6 +2116,12 @@ const progressValue = computed(() =>
 .next {
     right: 8px;
 }
+.side.open:not(.full) .next {
+    right: calc(var(--sheet-w) + 40px);
+}
+.fold-x .next {
+    right: calc(100% - var(--fold-a) + 8px);
+}
 .bare .nav {
     opacity: 0;
     pointer-events: none;
@@ -2061,60 +2131,96 @@ const progressValue = computed(() =>
         display: none;
     }
 }
-/* The details on a solid surface, like the editor's controls: a sheet with 28 px top corners on a
-   phone, laid 28 px over the stage, which runs on under its corners (the picture fits above them) */
+/* The details, on a solid surface like the editor's controls: a panel from the right edge, over the
+   dimmed picture and its controls */
+.dim {
+    position: absolute;
+    inset: 0;
+    z-index: 5;
+    background: color-mix(in srgb, var(--stage) 60%, transparent);
+    opacity: 0;
+    pointer-events: none;
+    transition: opacity 0.25s var(--ease);
+}
+.dim.on {
+    opacity: 1;
+    pointer-events: auto;
+}
 .sheet {
-    position: relative;
-    z-index: 2;
-    flex: none;
+    position: absolute;
+    z-index: 6;
+    top: 0;
+    right: 0;
+    bottom: 0;
+    box-sizing: border-box;
+    width: min(360px, 88%);
     display: flex;
     flex-direction: column;
-    max-height: 40dvh;
-    height: var(--viewer-details, auto);
-    margin-top: -28px;
-    border-radius: 28px 28px 0 0;
+    padding-top: env(safe-area-inset-top);
+    border-radius: 28px 0 0 28px;
     overflow: hidden;
     background: var(--sc);
     color: var(--on-surface);
+    outline: none;
+    touch-action: pan-y;
 }
-/* The picture fits above the corners; the slide (and the stage) goes on under them */
-.has-sheet .slide {
-    padding-bottom: 28px;
+/* Not `display: none`: what flies out of it over the picture (Frames' reactions) still shows */
+.sheet.away {
+    visibility: hidden;
+}
+.full .sheet {
+    display: none;
+}
+.sheet-head {
+    flex: none;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 12px 8px 4px 20px;
+}
+.sheet-head h2 {
+    margin: 0;
+    font-size: 18px;
+    font-weight: 600;
 }
 .details {
     flex: 1;
     min-height: 0;
     overflow-y: auto;
+    touch-action: pan-y;
     overscroll-behavior: contain;
-    padding: 0 16px calc(12px + env(safe-area-inset-bottom));
+    padding: 4px 16px calc(16px + env(safe-area-inset-bottom)) 20px;
 }
-.full .sheet {
-    display: none;
+/* Beside the picture (lib/sideBySide.ts decides): a card 16 px from the edges, under the top bar */
+.side .body {
+    --sheet-w: min(380px, 40%);
 }
-.full .has-sheet .slide {
-    padding: 0;
+.side .body.split {
+    --sheet-w: calc(var(--split) * 100%);
 }
-.full .has-sheet .next {
-    right: 8px;
+.side .sheet {
+    z-index: 2;
+    top: calc(68px + env(safe-area-inset-top));
+    right: 16px;
+    bottom: 16px;
+    width: var(--sheet-w);
+    padding-top: 0;
+    border-radius: 28px;
 }
-.body.split .sheet {
-    max-height: none;
-    height: calc(var(--split) * 100%);
-}
-/* The handle: the sheet's grip at its top (a line along the card's edge on a wide screen), a wide
-   target that takes its own pointer */
+/* The line on its left edge: a wide target that takes its own pointer */
 .splitter {
+    position: absolute;
+    inset: 0 auto 0 0;
     z-index: 1;
-    flex: none;
     display: grid;
     place-items: center;
-    height: 24px;
-    cursor: row-resize;
+    width: 16px;
+    cursor: col-resize;
     touch-action: none;
 }
 .splitter .grip {
-    width: 32px;
-    height: 4px;
+    width: 4px;
+    height: 40px;
     border-radius: 2px;
     background: color-mix(in srgb, var(--on-sv) 40%, transparent);
     transition:
@@ -2127,78 +2233,20 @@ const progressValue = computed(() =>
     background: var(--primary);
     scale: 1.2;
 }
-/* ---- Edge to edge (`edge`) ----
-   The picture on the whole screen; over it, floating: round buttons and the title's pill at the top,
-   the strip and the actions at the bottom, 16 px from the edges, on the dark surface let through a
-   little. They come and go together (a tap), and slide a little way out as they fade. */
-.edge .body {
-    position: absolute;
-    inset: 0;
+/* A fold with the hinge upright (lib/fold.ts): the card on the second side, 16 px inside it; the
+   picture on the first, up to the hinge */
+.fold-x .body {
+    --sheet-w: calc(100% - var(--fold-b) - 32px);
 }
-.edge .stage {
-    position: absolute;
-    inset: 0;
-}
-.edge .bar,
-.edge.full .bar {
-    position: absolute;
-    inset: 0 0 auto;
-    z-index: 3;
-    display: grid;
-    grid-template-columns: minmax(max-content, 1fr) minmax(0, auto) minmax(max-content, 1fr);
-    gap: 8px;
-    padding: calc(12px + env(safe-area-inset-top)) 12px 0;
-    background: none;
-    pointer-events: none;
-}
-.edge .bar > * {
-    pointer-events: auto;
-}
-.edge.bare .bar > * {
-    pointer-events: none;
-}
-.edge .bar .icon-btn,
-.edge .bar :deep(.icon-btn) {
-    width: 44px;
-    height: 44px;
-    border-radius: 22px;
-}
-.edge .bar > .icon-btn,
-.edge .acts,
-.edge .pill,
-.edge .deck {
-    background: color-mix(in srgb, var(--sc) 96%, transparent);
-}
-.edge .acts {
-    justify-self: end;
-    border-radius: 22px;
-}
-.edge .acts:empty {
-    display: none;
-}
-.pill {
-    display: flex;
-    flex-direction: column;
-    align-items: center;
-    justify-content: center;
-    box-sizing: border-box;
-    min-width: 0;
-    max-width: 100%;
-    height: 44px;
-    padding: 0 18px;
-    border-radius: 22px;
-    color: var(--on-stage);
-    font-size: 14px;
-    font-weight: 600;
-    line-height: 1.25;
-    white-space: nowrap;
-}
-.pill :deep(> *) {
-    max-width: 100%;
-}
-.edge .vmenu {
-    top: calc(64px + env(safe-area-inset-top));
-    right: 12px;
+/* With the hinge across (tabletop): the picture above it, the details filling the lower side */
+.fold-y .sheet {
+    z-index: 2;
+    top: auto;
+    left: 0;
+    width: auto;
+    height: calc(100dvh - var(--fold-a));
+    padding-top: calc(var(--fold-b) - var(--fold-a) + 12px);
+    border-radius: 0;
 }
 .floor {
     position: absolute;
@@ -2221,6 +2269,16 @@ const progressValue = computed(() =>
 .floor[inert] > * {
     pointer-events: none;
 }
+.bare .floor {
+    opacity: 0;
+    translate: 0 24px;
+}
+.side.open:not(.full) .floor {
+    right: calc(var(--sheet-w) + 48px);
+}
+.fold-y .floor {
+    bottom: calc(100dvh - var(--fold-a) + 12px);
+}
 .floor > .strip {
     align-self: stretch;
     margin: 0 -16px;
@@ -2230,6 +2288,11 @@ const progressValue = computed(() =>
     max-width: 440px;
     border-radius: 34px;
     color: var(--on-stage);
+}
+/* Nothing in it (a photo on a wide screen): no room kept for it */
+.deck.hollow {
+    margin-top: -12px;
+    background: none;
 }
 /* Nothing in it to cut while it folds: what it holds fades in once there is room (the time over the
    handle rises out of the bar) */
@@ -2250,10 +2313,23 @@ const progressValue = computed(() =>
         height var(--t-sp) var(--ease-sp),
         opacity 0.2s var(--ease) 0.12s;
 }
+.wide .deck {
+    max-width: 720px;
+}
+/* Alone in its bar */
+.playing > .player-row:last-child {
+    height: 54px;
+    padding-bottom: 6px;
+}
 .dock {
     box-sizing: border-box;
     display: flex;
     align-items: center;
+}
+.dock:not(:has(> *)) {
+    display: none;
+}
+.floor .dock {
     justify-content: space-between;
     gap: 4px;
     width: 100%;
@@ -2261,111 +2337,59 @@ const progressValue = computed(() =>
     padding: 0 12px;
 }
 /* Few actions: together in the middle, not at the two ends */
-.dock:not(:has(> :nth-child(4))) {
+.floor .dock:not(:has(> :nth-child(4))) {
     justify-content: center;
     gap: 16px;
 }
 .dock :deep(.icon-btn) {
-    width: 48px;
-    height: 48px;
-    border-radius: 24px;
     color: var(--on-stage);
 }
 .dock :deep(.icon-btn.on) {
     color: var(--primary);
 }
 .dock :deep(.btn) {
-    height: 48px;
-    padding: 0 24px;
     min-width: 0;
     white-space: nowrap;
+}
+.floor .dock :deep(.icon-btn) {
+    width: 48px;
+    height: 48px;
+    border-radius: 24px;
+}
+.floor .dock :deep(.btn) {
+    height: 48px;
+    padding: 0 24px;
     border-radius: 24px;
     font-size: 15px;
 }
+.bar .dock :deep(.btn) {
+    height: 44px;
+    padding: 0 20px;
+    border-radius: 22px;
+}
 /* A narrow phone: five actions and the main one's label fit */
 @media (max-width: 420px) {
-    .dock {
+    .floor .dock {
         gap: 2px;
         padding: 0 10px;
     }
-    .dock :deep(.icon-btn) {
+    .floor .dock :deep(.icon-btn) {
         width: 44px;
     }
-    .dock :deep(.btn) {
+    .floor .dock :deep(.btn) {
         padding: 0 12px;
         gap: 6px;
     }
 }
 /* Narrower still: the main action is its icon alone (its label stays for screen readers) */
 @media (max-width: 345px) {
-    .dock :deep(.btn) {
+    .floor .dock :deep(.btn) {
         gap: 0;
         font-size: 0;
     }
 }
-.edge.bare .floor {
-    opacity: 0;
-    translate: 0 24px;
-}
-/* The details up under the picture: the actions make way for them */
-.edge.open:not(.side, .fold-y) .floor {
-    opacity: 0;
-    translate: 0 24px;
-}
-.edge.side.open .floor {
-    right: calc(var(--sheet-w) + 32px);
-}
-.edge .sheet {
-    position: absolute;
-    z-index: 2;
-}
-.edge:not(.side) .sheet {
-    left: 0;
-    right: 0;
-    bottom: 0;
-    margin: 0;
-    max-height: none;
-}
-.edge:not(.side, .fold-y) .sheet {
-    height: calc(var(--split, 0.55) * 100%);
-}
-.edge.side .sheet {
-    top: calc(68px + env(safe-area-inset-top));
-}
-/* Not `display: none`: what flies out of it over the picture (Frames' reactions) still shows */
-.edge .sheet.away {
-    visibility: hidden;
-}
-.edge .has-sheet .slide {
-    padding-bottom: 0;
-}
-.edge.open:not(.side, .full, .fold-y) .slide {
-    bottom: calc(var(--split, 0.55) * 100% - 28px);
-}
-.edge.fold-y .has-sheet .slide {
-    bottom: calc(100dvh - var(--fold-a));
-}
-.edge.fold-y .floor {
-    bottom: calc(100dvh - var(--fold-a) + 12px);
-}
-.edge.full .sheet {
-    display: none;
-}
 .pic.low.sharp {
     filter: none;
-}
-.edge .nav {
-    background: color-mix(in srgb, var(--stage) 55%, transparent);
-}
-@media (max-width: 420px) {
-    .bar {
-        gap: 0;
-    }
-    .viewer:not(.edge) .bar .icon-btn,
-    .viewer:not(.edge) .bar :deep(.icon-btn),
-    .viewer:not(.edge) .acts :deep(.act) {
-        width: 36px;
-    }
 }
 @media (prefers-reduced-motion: reduce) {
     .viewer[open] {
@@ -2373,8 +2397,8 @@ const progressValue = computed(() =>
     }
     .pic,
     .bar,
-    .foot,
     .floor,
+    .dim,
     .zoomer.eased,
     .progress > span {
         transition: none;

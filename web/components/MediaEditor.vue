@@ -40,7 +40,6 @@ import { editedName, limitSize, outputType, type Pt } from '../lib/editorModel';
 import { exportPicture, fontsReady, forgetColors, loadPicture, workingCopy, type Loaded } from '../lib/editorRender';
 import { setActiveStickers, type StickerSet } from '../lib/editorStickers';
 import { darkRoles, READOUT } from '../lib/editorTheme';
-import { usePillGlide } from '../lib/pillGlide';
 import { useSideBySide, useViewport } from '../lib/sideBySide';
 import { foldVars } from '../lib/fold';
 
@@ -90,9 +89,6 @@ const props = withDefaults(
         actions?: EditorAction[];
         /** runs before the file loads (Frames asks its server what may be done); a throw shows its message */
         prepare?: () => Promise<void>;
-        /** edge to edge: the picture on the whole screen, the tools in a floating card over it (stacked
-         *  only: beside the picture on a wide screen, and on a fold, nothing changes) */
-        edge?: boolean;
     }>(),
     {
         kind: 'image',
@@ -105,7 +101,6 @@ const props = withDefaults(
         saveReady: true,
         actions: () => [],
         prepare: undefined,
-        edge: false,
     }
 );
 const emit = defineEmits<{ save: [ctx: EditorContext]; close: [] }>();
@@ -129,11 +124,10 @@ const fold = computed(() => {
 });
 
 // ---- Edge to edge: the picture on the whole screen, the card of tools floating over it ----
-const edgeOn = computed(() => props.edge && !side.value && !fold.value);
+const edgeOn = computed(() => !side.value && !fold.value);
 const dockEl = ref<HTMLElement>();
 const barBox = ref<HTMLElement>();
 const tabsEl = ref<HTMLElement>();
-const pillEl = ref<HTMLElement>();
 const readoutEl = ref<HTMLElement | null>(null);
 // Adjust and Filters: nothing to aim at on the picture, so the number can stand on it
 const looking = computed(() => s.tool === 'adjust' || s.tool === 'filters');
@@ -141,10 +135,6 @@ provide(
     READOUT,
     computed(() => (edgeOn.value && looking.value ? readoutEl.value : null))
 );
-usePillGlide(tabsEl, pillEl, { items: '.tab', active: '.tab.on', on: () => edgeOn.value }, () => [
-    s.tool,
-    edgeOn.value,
-]);
 /** What the bar and the card lie over at the top and the bottom of the screen, the card as it glides */
 const over = reactive({ top: 0, bottom: 0 });
 let overRo: ResizeObserver | null = null;
@@ -670,7 +660,6 @@ defineExpose({ session: s });
                 </Transition>
             </section>
             <nav ref="tabsEl" class="tabs" role="tablist" :aria-label="kt('edTools')" @keydown="tabKey">
-                <span v-if="edgeOn" ref="pillEl" class="glider" aria-hidden="true" />
                 <button
                     v-for="t in TOOLS"
                     :key="t.id"
@@ -680,7 +669,6 @@ defineExpose({ session: s });
                     :class="{ on: s.tool === t.id }"
                     :aria-selected="s.tool === t.id"
                     aria-controls="ed-panel"
-                    :aria-label="edgeOn ? t.label : undefined"
                     :tabindex="s.tool === t.id ? 0 : -1"
                     :disabled="!s.source || saving"
                     @click="pickTool(t.id)"
@@ -1039,48 +1027,9 @@ defineExpose({ session: s });
     padding: 12px 16px 8px;
 }
 .edge .tabs {
-    position: relative;
-    justify-content: space-between;
     margin: 0 16px;
-    padding: 10px 0;
+    padding: 8px 0 10px;
     border-top: 1px solid color-mix(in srgb, var(--on-surface) 14%, transparent);
-}
-.glider {
-    position: absolute;
-    inset: 0;
-    background: var(--primary);
-    pointer-events: none;
-}
-.edge .tab {
-    position: relative;
-    flex: none;
-    flex-direction: row;
-    gap: 0;
-    min-width: 52px;
-    max-width: none;
-    height: 48px;
-    padding: 0;
-    border-radius: 24px;
-    color: var(--on-surface);
-    font-size: 14px;
-}
-.edge .tab.on {
-    gap: 8px;
-    padding: 0 22px 0 18px;
-    background: none;
-    color: var(--on-primary);
-}
-.edge .tab > span {
-    display: none;
-}
-.edge .tab.on > span {
-    display: inline;
-    animation: tab-in 0.25s var(--ease) both;
-}
-@keyframes tab-in {
-    from {
-        opacity: 0;
-    }
 }
 .swap-enter-active {
     transition:

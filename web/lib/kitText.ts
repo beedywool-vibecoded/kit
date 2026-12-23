@@ -363,6 +363,7 @@ const texts = {
     mvEnd: 'End' as Text,
     mvStrip: 'Neighbours' as Text,
     mvActions: 'Actions' as Text,
+    mvDetails: 'Details' as Text,
     mvVideo: 'Video' as Text,
     mvVideoNamed: fn((title) => `Video: ${title}`),
     mvDragToResize: 'Drag to resize' as Text,

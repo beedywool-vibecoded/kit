@@ -1,5 +1,5 @@
 <script setup lang="ts">
-// The strip of small pictures over the edge-to-edge viewer's actions (MediaViewer's `edge`): the
+// The strip of small pictures over the viewer's actions (MediaViewer): the
 // neighbours either side of the one shown, which is wider and ringed. A tap goes to one; a drag scrubs:
 // the strip follows the finger, the viewer shows each one passed (`scrub`, its thumbnail only), and on
 // release it lands on the nearest, a flick carrying a little further (`pick`). Only what fits is drawn.
