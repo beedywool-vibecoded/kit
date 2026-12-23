@@ -1436,8 +1436,19 @@ function lift(it: ViewerItem, n: number): string {
     if (wide.value || fullscreen.value || it.kind === 'image') return '0px';
     const { w, h } = viewport.value;
     const gap = r ? Math.max(0, h - w / r) / 2 : 0;
-    return `${Math.round(Math.max(0, (stripFor(n) ? 212 : 144) - gap))}px`;
+    // (between the bars the picture stands higher by this much: see `underOf`)
+    const up = midway.value ? Math.min(gap, Math.max(0, (underOf(it, n) + 16 - 56) / 2)) : 0;
+    return `${Math.round(Math.max(0, (stripFor(n) ? 212 : 144) - gap - up))}px`;
 }
+/** On a phone a picture stands in the middle of what the bars leave, not of the screen, as far up as it can
+ *  go without leaving it; with the bars gone, or zoomed, in the middle of the screen (.midway) */
+const midway = computed(() => !wide.value && !fold.value && !fullscreen.value && chrome.value && zoom.s === 1);
+/** What an item's controls take there, over their distance from the bottom edge */
+const underOf = (it: ViewerItem | undefined, n: number) =>
+    (dockOn.value ? 68 : 0) +
+    (stripFor(n) ? 72 : dotsFor(n) ? 24 : 0) +
+    (it && it.kind !== 'image' ? 48 : 0) +
+    (slots.footer ? 44 : 0);
 // The height the bottom controls take, for the app's overlay (--mv-floor)
 const floorEl = ref<HTMLElement>();
 const floorH = ref(0);
@@ -1472,6 +1483,7 @@ const progressValue = computed(() =>
         :class="{
             full: fullscreen,
             bare: !chrome,
+            midway,
             wide,
             side: layout === 'side',
             'fold-x': fold?.dir === 'x',
@@ -1587,6 +1599,7 @@ const progressValue = computed(() =>
                         :style="{
                             transform: `translateX(calc(${n - (shown ?? 0)} * (100% + ${GAP}px)))`,
                             '--clear': `${clearOf(items[n], n)}px`,
+                            '--under': `${underOf(items[n], n)}px`,
                         }"
                         :aria-hidden="n !== shown"
                     >
@@ -2050,6 +2063,18 @@ const progressValue = computed(() =>
     aspect-ratio: var(--r);
     max-height: 100cqh;
 }
+/* A phone: midway between the bars (56 px of them at the top, --under and its margin at the bottom), never past
+   the top of the screen */
+.box.sized {
+    transition: translate 0.3s var(--ease-decel);
+}
+.midway .box.sized {
+    translate: 0
+        max(
+            (56px + env(safe-area-inset-top) - var(--under) - max(16px, env(safe-area-inset-bottom) + 8px)) / 2,
+            (min(100cqh, 100cqw / var(--r)) - 100cqh) / 2
+        );
+}
 .zoomer {
     position: absolute;
     inset: 0;
@@ -2471,6 +2496,7 @@ const progressValue = computed(() =>
     .bar,
     .floor,
     .dim,
+    .box.sized,
     .zoomer.eased,
     .progress > span {
         transition: none;
