@@ -345,7 +345,8 @@ the picture on one side, the details or tools on the other. Settings → Appeara
 
 **On a phone the picture stands midway between the viewer's bars**, not in the middle of the screen; and
 it stays there when they hide. Its place is known before it loads (the tile's shape); a full picture of
-another shape opens from what showed, over it. A swipe caught mid-slide goes on from where it shows.
+another shape opens from what showed, over it. A swipe caught mid-slide goes on from where it shows. The picture flies
+under the viewer's controls, which fade in over it, and closed before it lands it turns around where it is.
 
 **Albums** (`CoverWall` of `CoverCard`, `CoverHero`): a wall of covers, the newest large, the name and what it
 holds over each; the album's page starts with its cover (edge to edge at the top of a phone, a wide card on a

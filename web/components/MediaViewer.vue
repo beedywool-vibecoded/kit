@@ -312,7 +312,22 @@ let flight: {
     clone: HTMLElement | null;
     wrap: HTMLElement | null;
     tile: HTMLImageElement | null;
+    /** Opening: what it needs to turn back midway */
+    way?: { index: number; to: Box; ratio: number };
 } | null = null;
+/** Where a flight stands: how far along (0 the tile, 1 landed), the veil's opacity, the controls' */
+type Midway = { p: number; veil: number; controls: number };
+/** Closed before it landed: where the opening flight is now */
+function midFlight(): Midway | null {
+    const t = flight?.anims[0]?.currentTime;
+    if (!flight?.way || !veil.value || typeof t !== 'number') return null;
+    const { duration } = spring('slowEffects');
+    return {
+        p: t >= duration ? 1 : springAt('slowEffects', t),
+        veil: Number(getComputedStyle(veil.value).opacity),
+        controls: Math.min(1, Math.max(0, (t / duration - 0.4) / 0.6)),
+    };
+}
 function stopFlight() {
     const f = flight;
     flight = null;
@@ -321,14 +336,19 @@ function stopFlight() {
     (f.wrap ?? f.clone)?.remove();
     if (f.tile) f.tile.style.visibility = '';
 }
-/** The page's fixed bottom bar (the phone's, AppShell) hides the grid behind it; the flight is clipped to
-    stop above it, so the thumbnail slips behind the bar like the real tile instead of riding over it. */
-function barClip(): string | undefined {
+/** The page's fixed bottom bar (the phone's, AppShell) hides the grid behind it; the flight starts
+    clipped above it (px from the bottom), so the thumbnail slips behind the bar like the real tile. */
+function barClip(): number {
     const bar = document.querySelector<HTMLElement>('nav.bar');
-    if (!bar) return undefined;
+    if (!bar) return 0;
     const r = bar.getBoundingClientRect();
-    if (!r.height || r.top >= window.innerHeight) return undefined;
-    return `inset(0 0 ${Math.max(0, window.innerHeight - r.top)}px 0)`;
+    return r.height ? Math.max(0, window.innerHeight - r.top) : 0;
+}
+/** All that isn't a picture: the bars, the arrows, the details */
+function controls(): Element[] {
+    const inBody = [...(body.value?.children ?? [])].filter((e) => e !== stage.value);
+    const inStage = [...(stage.value?.children ?? [])].filter((e) => e !== track.value);
+    return [barEl.value, ...inBody, ...inStage].filter((e) => e != null);
 }
 const curBox = () => stage.value?.querySelector<HTMLElement>('.slide.cur .box') ?? null;
 /** The progress of the flight's spring at even moments (sampled: the clip and the picture move together) */
@@ -338,7 +358,13 @@ function flightProgress(): number[] {
     return Array.from({ length: n + 1 }, (_, k) => (k === n ? 1 : springAt('slowEffects', (duration * k) / n)));
 }
 /** The thumbnail flies from the tile to `to` (opening) or back; the veil, the bar and the body fade with it. */
-function fly(tile: HTMLImageElement, to: Box, ratio: number, opening: boolean): Promise<unknown> {
+function fly(
+    tile: HTMLImageElement,
+    to: Box,
+    ratio: number,
+    opening: boolean,
+    from: Midway = { p: 1, veil: 1, controls: 1 }
+): Promise<unknown> {
     const d = el.value!;
     const t = boxOf(tile.getBoundingClientRect());
     const clone = document.createElement('div');
@@ -351,39 +377,50 @@ function fly(tile: HTMLImageElement, to: Box, ratio: number, opening: boolean): 
         height: `${to.h}px`,
         overflow: 'hidden',
         transformOrigin: '0 0',
-        zIndex: '5',
+        // Over the pictures, under the controls: they fade over it, it never rides over them
+        zIndex: '0',
         pointerEvents: 'none',
         willChange: 'transform',
     });
-    const img = document.createElement('img');
-    img.alt = '';
-    img.src = tile.currentSrc || tile.src;
-    // A thumbnail of another shape (square): never stretched; going back, the full picture itself
-    const same = Math.abs(tile.naturalWidth / tile.naturalHeight / ratio - 1) < 0.03;
-    const full = item.value;
-    if (!opening && !same && full?.kind === 'image' && loaded.has(full.src)) img.src = full.src;
-    Object.assign(img.style, {
-        position: 'absolute',
-        left: '0',
-        top: '0',
-        width: `${to.w}px`,
-        height: `${to.h}px`,
-        maxWidth: 'none',
-        objectFit: 'cover',
-        transformOrigin: '0 0',
-        willChange: 'transform',
-    });
-    clone.append(img);
-    const progress = flightProgress();
-    const frames = flightFrames(t, cover(t, ratio), to, opening ? progress : progress.map((p) => 1 - p));
+    // The thumbnail, and going back the full picture over it (already there: it stays as sharp as it was).
+    // A thumbnail of another shape (square) covers the place, never stretched
+    const pic = document.createElement('div');
+    Object.assign(pic.style, { position: 'absolute', inset: '0', transformOrigin: '0 0', willChange: 'transform' });
+    const now = item.value;
+    const srcs = [tile.currentSrc || tile.src];
+    if (!opening && now?.kind === 'image' && loaded.has(now.src)) srcs.push(now.src);
+    for (const src of srcs) {
+        const img = document.createElement('img');
+        img.alt = '';
+        img.src = src;
+        Object.assign(img.style, {
+            position: 'absolute',
+            inset: '0',
+            width: '100%',
+            height: '100%',
+            maxWidth: 'none',
+            objectFit: 'cover',
+        });
+        img.style.setProperty('dynamic-range-limit', 'standard');
+        pic.append(img);
+    }
+    clone.append(pic);
+    const progress = opening ? flightProgress() : flightProgress().map((p) => from.p * (1 - p));
+    const frames = flightFrames(t, cover(t, ratio), to, progress);
     const { duration, easing } = spring('slowEffects');
     const opts: KeyframeAnimationOptions = { duration, easing: 'linear', fill: 'both' };
-    const fade = opening ? [{ opacity: 0 }, { opacity: 1 }] : [{ opacity: 1 }, { opacity: 0 }];
+    const fade = opening ? [{ opacity: 0 }, { opacity: 1 }] : [{ opacity: from.veil }, { opacity: 0 }];
     // The controls never mix with the page's own (its bar, its buttons): they come once the page is dark,
     // and are gone before it shows again
-    const gone = 70;
+    const gone = from.controls ? 70 : 0;
     const veilOpts = { duration: duration - (opening ? 0 : gone), delay: opening ? 0 : gone, easing };
-    const late = opening ? [{ opacity: 0 }, { opacity: 0, offset: 0.4 }, { opacity: 1 }] : fade;
+    // (to and from its own opacity: hidden bars stay hidden)
+    const late = (e: Element) => {
+        const opacity = Number(getComputedStyle(e).opacity);
+        return opening
+            ? [{ opacity: 0 }, { opacity: 0, offset: 0.4 }, { opacity }]
+            : [{ opacity: opacity * from.controls }, { opacity: 0 }];
+    };
     const lateOpts = { duration: opening ? duration : gone, easing: 'linear' };
     // A fixed layer at the viewport's origin, clipped at the bar's top edge. The clone turns absolute
     // inside it: its pixel box is unchanged (the layer sits at 0, 0) and it is reliably clipped.
@@ -394,9 +431,8 @@ function fly(tile: HTMLImageElement, to: Box, ratio: number, opening: boolean): 
         Object.assign(wrap.style, {
             position: 'fixed',
             inset: '0',
-            zIndex: '5',
+            zIndex: '0',
             pointerEvents: 'none',
-            clipPath: clip,
         });
         clone.style.position = 'absolute';
         clone.style.zIndex = '0';
@@ -404,9 +440,16 @@ function fly(tile: HTMLImageElement, to: Box, ratio: number, opening: boolean): 
     }
     d.append(wrap ?? clone);
     tile.style.visibility = 'hidden';
-    const anims = [clone.animate(frames.clip, opts), img.animate(frames.pic, opts)];
+    const anims = [clone.animate(frames.clip, opts), pic.animate(frames.pic, opts)];
     if (veil.value) anims.push(veil.value.animate(fade, { ...veilOpts, fill: 'both' }));
-    for (const e of [barEl.value, body.value]) if (e) anims.push(e.animate(late, { ...lateOpts, fill: 'both' }));
+    if (wrap && clip) {
+        // The page's bar gives way as the picture grows: its edge moves with the picture's, so it never cuts it
+        const cut = progress.map((p) => ({
+            clipPath: `inset(0px 0px ${clip * (1 - p)}px 0px)`,
+        }));
+        anims.push(wrap.animate(cut, opts));
+    }
+    for (const e of controls()) anims.push(e.animate(late(e), { ...lateOpts, fill: 'both' }));
     flight = { anims, clone, wrap, tile };
     return Promise.all(anims.map((a) => a.finished));
 }
@@ -447,8 +490,10 @@ async function flyIn(i: number) {
         return;
     }
     const ratio = ratioOf(it) ?? tile.naturalWidth / tile.naturalHeight;
-    const done = fly(tile, contain(boxOf(box.getBoundingClientRect()), ratio), ratio, true);
+    const to = contain(boxOf(box.getBoundingClientRect()), ratio);
+    const done = fly(tile, to, ratio, true);
     const mine = flight;
+    if (mine) mine.way = { index: i, to, ratio };
     try {
         await done;
     } catch {
@@ -472,6 +517,8 @@ function flyOut(was: number, fs: boolean) {
     closingAt.value = was;
     scrubAt.value = null;
     videoPlayer.value?.pause();
+    const back =
+        flying.value && flight?.way?.index === was ? { ...flight.way, tile: flight.tile, at: midFlight() } : null;
     stopFlight();
     landing = [];
     flying.value = true;
@@ -479,7 +526,11 @@ function flyOut(was: number, fs: boolean) {
     const box = curBox();
     const tile = !reducedMotion() && !fs && zoom.s === 1 && box && it ? findTile(it.poster, d, true) : null;
     let done: Promise<unknown>;
-    if (tile && box && it) {
+    if (back?.tile?.isConnected && back.at) {
+        // Not landed yet: it turns around where it is
+        hideCur.value = true;
+        done = fly(back.tile, back.to, back.ratio, false, back.at);
+    } else if (tile && box && it) {
         const ratio = ratioOf(it) ?? tile.naturalWidth / tile.naturalHeight;
         // From where it shows now (a pull down moved it), the low or full picture both fill it
         const from = contain(boxOf(box.getBoundingClientRect()), ratio);
