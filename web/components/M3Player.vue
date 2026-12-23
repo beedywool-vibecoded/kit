@@ -72,6 +72,9 @@ const props = withDefaults(
         loadSource?: SourceLoader;
         /** The app's playback sharing (see PlayerSync); none: the player is its own */
         sync?: PlayerSync | null;
+        /** The toolbar goes in this element, on one line, instead of floating over the picture (the
+         *  edge-to-edge viewer's bar): the parent shows and hides it with `chrome` */
+        barIn?: HTMLElement | null;
     }>(),
     {
         poster: undefined,
@@ -86,6 +89,7 @@ const props = withDefaults(
         label: undefined,
         loadSource: undefined,
         sync: null,
+        barIn: undefined,
     }
 );
 const emit = defineEmits<{ fullscreen: []; chrome: [shown: boolean]; size: [w: number, h: number] }>();
@@ -402,7 +406,7 @@ function poke() {
     kick();
 }
 function maybeHide() {
-    const focusIn = root.value?.querySelector('.m3p-bar :focus-visible');
+    const focusIn = (props.barIn ?? root.value)?.querySelector('.m3p-bar :focus-visible');
     if (overBar || focusIn || menu.value || dragging.value) return poke();
     shown.value = false;
 }
@@ -509,11 +513,16 @@ function paint() {
     const known = Number.isFinite(d) && d > 0;
     const t = dragFrac !== null && known ? dragFrac * d : v.currentTime;
     const p = known ? clamp01(t / d) : 0;
+    const own = props.barIn;
+    own?.style.setProperty('--p', p.toFixed(5));
     r.style.setProperty('--p', p.toFixed(5));
-    r.style.setProperty('--b', Math.max(p, bufferedFraction(rangesOf(v.buffered), v.currentTime, d)).toFixed(5));
+    const b = Math.max(p, bufferedFraction(rangesOf(v.buffered), v.currentTime, d)).toFixed(5);
+    r.style.setProperty('--b', b);
+    own?.style.setProperty('--b', b);
     const bf = dragFrac ?? hoverFrac;
     if (bf !== null && bubbleEl.value) {
         r.style.setProperty('--bx', bf.toFixed(5));
+        own?.style.setProperty('--bx', bf.toFixed(5));
         bubbleEl.value.textContent = formatTime(known ? bf * d : 0, d);
     }
     const sec = Math.floor(t);
@@ -531,7 +540,9 @@ function paint() {
 function frame() {
     paint();
     const v = video.value;
-    raf = v && ((!v.paused && (showing.value || following.value)) || dragging.value) ? requestAnimationFrame(frame) : 0;
+    // In the parent's bar the line can show while the buttons over the picture don't
+    const seen = showing.value || following.value || Boolean(props.barIn && !props.barIn.closest('[inert]'));
+    raf = v && ((!v.paused && seen) || dragging.value) ? requestAnimationFrame(frame) : 0;
 }
 function kick() {
     if (!raf) raf = requestAnimationFrame(frame);
@@ -760,6 +771,8 @@ function onPageKey(e: KeyboardEvent) {
 // The layout follows the player's own width (a portrait video in the viewer is narrow on any screen)
 const compact = ref(false);
 const roomy = ref(true);
+/** The toolbar without the play buttons and the volume slider: play and the skips stand on the picture */
+const short = computed(() => compact.value || props.barIn !== undefined);
 const narrowRo =
     typeof ResizeObserver !== 'undefined'
         ? new ResizeObserver((es) => {
@@ -828,6 +841,7 @@ defineExpose({ video, tap, handleKey, pause: () => video.value?.pause() });
             idle: !showing && !looksPaused && !following,
             full: isFull,
             following,
+            hosted: barIn !== undefined,
             shown: showing && !error,
         }"
         :style="{ '--lift': lift }"
@@ -888,9 +902,9 @@ defineExpose({ video, tap, handleKey, pause: () => video.value?.pause() });
                 <div v-if="spinner" class="m3p-spin" aria-live="polite">
                     <ShapeLoader contained :label="kt('playerLoading')" />
                 </div>
-                <div v-else-if="showing && !error && source && (compact || looksPaused || ended)" class="m3p-mid">
+                <div v-else-if="showing && !error && source && (short || looksPaused || ended)" class="m3p-mid">
                     <button
-                        v-if="compact"
+                        v-if="short"
                         v-tip="`${kt('playerBack10Short')} (J)`"
                         type="button"
                         class="m3p-btn tonal mid st"
@@ -910,7 +924,7 @@ defineExpose({ video, tap, handleKey, pause: () => video.value?.pause() });
                         <Icon :name="playIcon" :size="compact ? 32 : 40" filled />
                     </button>
                     <button
-                        v-if="compact"
+                        v-if="short"
                         v-tip="`${kt('playerForward10Short')} (L)`"
                         type="button"
                         class="m3p-btn tonal mid st"
@@ -941,166 +955,173 @@ defineExpose({ video, tap, handleKey, pause: () => video.value?.pause() });
         <div v-if="following" class="m3p-line" aria-hidden="true"><span /></div>
 
         <!-- The floating toolbar -->
-        <div
-            v-else
-            class="m3p-bar no-swipe"
-            :inert="!showing || Boolean(error)"
-            @pointerenter="barEnter"
-            @pointerleave="barLeave"
-            @focusin="poke"
-        >
+        <Teleport v-else :to="barIn" :disabled="!barIn">
             <div
-                ref="seekEl"
-                class="m3p-seek"
-                :class="{ drag: dragging, hover: hovering }"
-                role="slider"
-                tabindex="0"
-                :aria-label="kt('playerSeek')"
-                aria-valuemin="0"
-                aria-valuemax="0"
-                aria-valuenow="0"
-                aria-valuetext="0:00"
-                @pointerdown="seekDown"
-                @pointermove="seekMove"
-                @pointerup="seekUp"
-                @pointercancel="seekUp"
-                @pointerleave="seekLeave"
-                @keydown="seekKey"
+                class="m3p-bar no-swipe"
+                :class="{ line: barIn !== undefined }"
+                :inert="(!showing && barIn === undefined) || Boolean(error)"
+                @pointerenter="barEnter"
+                @pointerleave="barLeave"
+                @focusin="poke"
             >
-                <span class="trk buf" />
-                <span class="trk act" />
-                <span class="trk inact" />
-                <span class="stop" />
-                <span class="handle" />
-                <span
-                    ref="bubbleEl"
-                    class="bubble"
-                    :class="{ on: dragging || hovering, ghost: hovering && !dragging }"
-                    aria-hidden="true"
-                />
-            </div>
-            <div class="m3p-row">
-                <button
-                    v-if="!compact"
-                    v-tip="playTip"
-                    type="button"
-                    class="m3p-btn play st"
-                    :class="{ playing: !looksPaused && !ended }"
-                    :aria-label="playLabel"
-                    @click="toggle"
-                >
-                    <Icon :name="playIcon" filled />
-                </button>
-                <template v-if="!compact">
-                    <button
-                        v-tip="`${kt('playerBack10Short')} (J)`"
-                        type="button"
-                        class="m3p-btn st"
-                        :aria-label="kt('playerBack10')"
-                        @click="seekBy(-10)"
-                    >
-                        <Icon name="skipBack" />
-                    </button>
-                    <button
-                        v-tip="`${kt('playerForward10Short')} (L)`"
-                        type="button"
-                        class="m3p-btn st"
-                        :aria-label="kt('playerForward10')"
-                        @click="seekBy(10)"
-                    >
-                        <Icon name="skipForward" />
-                    </button>
-                </template>
-                <button
-                    v-if="!compact"
-                    v-tip="`${muted ? kt('playerUnmute') : kt('playerMute')} (M)`"
-                    type="button"
-                    class="m3p-btn st"
-                    :aria-label="muted ? kt('playerUnmute') : kt('playerMute')"
-                    @click="toggleMute"
-                >
-                    <Icon :name="volIcon" />
-                </button>
+                <span v-if="barIn !== undefined" ref="curEl" class="m3p-time small">0:00</span>
                 <div
-                    v-if="!compact"
-                    ref="volEl"
-                    class="m3p-vol"
+                    ref="seekEl"
+                    class="m3p-seek"
+                    :class="{ drag: dragging, hover: hovering }"
                     role="slider"
                     tabindex="0"
-                    :aria-label="kt('playerVolume')"
+                    :aria-label="kt('playerSeek')"
                     aria-valuemin="0"
-                    aria-valuemax="100"
-                    :aria-valuenow="Math.round(shownVolume * 100)"
-                    :aria-valuetext="`${Math.round(shownVolume * 100)} %`"
-                    :style="{ '--v': shownVolume }"
-                    @pointerdown="volDown"
-                    @pointermove="volMove"
-                    @pointerup="volUp"
-                    @pointercancel="volUp"
-                    @keydown="volKey"
+                    aria-valuemax="0"
+                    aria-valuenow="0"
+                    aria-valuetext="0:00"
+                    @pointerdown="seekDown"
+                    @pointermove="seekMove"
+                    @pointerup="seekUp"
+                    @pointercancel="seekUp"
+                    @pointerleave="seekLeave"
+                    @keydown="seekKey"
                 >
+                    <span class="trk buf" />
                     <span class="trk act" />
                     <span class="trk inact" />
+                    <span class="stop" />
                     <span class="handle" />
+                    <span
+                        ref="bubbleEl"
+                        class="bubble"
+                        :class="{ on: dragging || hovering, ghost: hovering && !dragging }"
+                        aria-hidden="true"
+                    />
                 </div>
-                <span class="m3p-time small"><span ref="curEl">0:00</span> / {{ formatTime(duration, duration) }}</span>
-                <span class="grow" />
-                <button
-                    v-if="compact"
-                    v-tip="muted ? kt('playerUnmute') : kt('playerMute')"
-                    type="button"
-                    class="m3p-btn st"
-                    :aria-label="muted ? kt('playerUnmute') : kt('playerMute')"
-                    @click="toggleMute"
-                >
-                    <Icon :name="volIcon" />
-                </button>
-                <button
-                    v-tip="kt('playerSpeed')"
-                    type="button"
-                    class="m3p-btn st"
-                    :class="{ on: menu === 'speed', label: rate !== 1 }"
-                    :aria-label="kt('playerPlaybackSpeed')"
-                    :aria-expanded="menu === 'speed'"
-                    @click="openMenu('speed', $event)"
-                >
-                    <Icon v-if="rate === 1" name="speed" />
-                    <span v-else class="rate">{{ rate }}×</span>
-                </button>
-                <button
-                    v-if="levels.length"
-                    v-tip="kt('playerQualityIs', levelName)"
-                    type="button"
-                    class="m3p-btn st"
-                    :class="{ on: menu === 'quality' }"
-                    :aria-label="kt('playerQuality')"
-                    :aria-expanded="menu === 'quality'"
-                    @click="openMenu('quality', $event)"
-                >
-                    <Icon name="quality" :filled="level >= 0" />
-                </button>
-                <button
-                    v-if="canPip && !noPicture && (!compact || roomy)"
-                    v-tip="pip ? kt('playerLeavePip') : kt('playerPip')"
-                    type="button"
-                    class="m3p-btn st"
-                    :class="{ on: pip }"
-                    :aria-label="pip ? kt('playerLeavePip') : kt('playerPip')"
-                    @click="togglePip"
-                >
-                    <Icon name="pip" :filled="pip" />
-                </button>
-                <button
-                    v-tip="`${isFull ? kt('playerLeaveFullscreen') : kt('playerFullscreen')} (F)`"
-                    type="button"
-                    class="m3p-btn st"
-                    :aria-label="isFull ? kt('playerLeaveFullscreen') : kt('playerFullscreen')"
-                    @click="toggleFull"
-                >
-                    <Icon :name="isFull ? 'fullscreenExit' : 'fullscreen'" />
-                </button>
+                <div class="m3p-row">
+                    <button
+                        v-if="!short"
+                        v-tip="playTip"
+                        type="button"
+                        class="m3p-btn play st"
+                        :class="{ playing: !looksPaused && !ended }"
+                        :aria-label="playLabel"
+                        @click="toggle"
+                    >
+                        <Icon :name="playIcon" filled />
+                    </button>
+                    <template v-if="!short">
+                        <button
+                            v-tip="`${kt('playerBack10Short')} (J)`"
+                            type="button"
+                            class="m3p-btn st"
+                            :aria-label="kt('playerBack10')"
+                            @click="seekBy(-10)"
+                        >
+                            <Icon name="skipBack" />
+                        </button>
+                        <button
+                            v-tip="`${kt('playerForward10Short')} (L)`"
+                            type="button"
+                            class="m3p-btn st"
+                            :aria-label="kt('playerForward10')"
+                            @click="seekBy(10)"
+                        >
+                            <Icon name="skipForward" />
+                        </button>
+                    </template>
+                    <button
+                        v-if="!short"
+                        v-tip="`${muted ? kt('playerUnmute') : kt('playerMute')} (M)`"
+                        type="button"
+                        class="m3p-btn st"
+                        :aria-label="muted ? kt('playerUnmute') : kt('playerMute')"
+                        @click="toggleMute"
+                    >
+                        <Icon :name="volIcon" />
+                    </button>
+                    <div
+                        v-if="!short"
+                        ref="volEl"
+                        class="m3p-vol"
+                        role="slider"
+                        tabindex="0"
+                        :aria-label="kt('playerVolume')"
+                        aria-valuemin="0"
+                        aria-valuemax="100"
+                        :aria-valuenow="Math.round(shownVolume * 100)"
+                        :aria-valuetext="`${Math.round(shownVolume * 100)} %`"
+                        :style="{ '--v': shownVolume }"
+                        @pointerdown="volDown"
+                        @pointermove="volMove"
+                        @pointerup="volUp"
+                        @pointercancel="volUp"
+                        @keydown="volKey"
+                    >
+                        <span class="trk act" />
+                        <span class="trk inact" />
+                        <span class="handle" />
+                    </div>
+                    <span v-if="barIn !== undefined" class="m3p-time small">{{ formatTime(duration, duration) }}</span>
+                    <span v-else class="m3p-time small"
+                        ><span ref="curEl">0:00</span> / {{ formatTime(duration, duration) }}</span
+                    >
+                    <span v-if="barIn === undefined" class="grow" />
+                    <button
+                        v-if="short"
+                        v-tip="muted ? kt('playerUnmute') : kt('playerMute')"
+                        type="button"
+                        class="m3p-btn st"
+                        :aria-label="muted ? kt('playerUnmute') : kt('playerMute')"
+                        @click="toggleMute"
+                    >
+                        <Icon :name="volIcon" />
+                    </button>
+                    <button
+                        v-tip="kt('playerSpeed')"
+                        type="button"
+                        class="m3p-btn st"
+                        :class="{ on: menu === 'speed', label: rate !== 1 }"
+                        :aria-label="kt('playerPlaybackSpeed')"
+                        :aria-expanded="menu === 'speed'"
+                        @click="openMenu('speed', $event)"
+                    >
+                        <Icon v-if="rate === 1" name="speed" />
+                        <span v-else class="rate">{{ rate }}×</span>
+                    </button>
+                    <button
+                        v-if="levels.length"
+                        v-tip="kt('playerQualityIs', levelName)"
+                        type="button"
+                        class="m3p-btn st"
+                        :class="{ on: menu === 'quality' }"
+                        :aria-label="kt('playerQuality')"
+                        :aria-expanded="menu === 'quality'"
+                        @click="openMenu('quality', $event)"
+                    >
+                        <Icon name="quality" :filled="level >= 0" />
+                    </button>
+                    <button
+                        v-if="canPip && !noPicture && (!short || roomy)"
+                        v-tip="pip ? kt('playerLeavePip') : kt('playerPip')"
+                        type="button"
+                        class="m3p-btn st"
+                        :class="{ on: pip }"
+                        :aria-label="pip ? kt('playerLeavePip') : kt('playerPip')"
+                        @click="togglePip"
+                    >
+                        <Icon name="pip" :filled="pip" />
+                    </button>
+                    <button
+                        v-if="barIn === undefined"
+                        v-tip="`${isFull ? kt('playerLeaveFullscreen') : kt('playerFullscreen')} (F)`"
+                        type="button"
+                        class="m3p-btn st"
+                        :aria-label="isFull ? kt('playerLeaveFullscreen') : kt('playerFullscreen')"
+                        @click="toggleFull"
+                    >
+                        <Icon :name="isFull ? 'fullscreenExit' : 'fullscreen'" />
+                    </button>
+                </div>
             </div>
-        </div>
+        </Teleport>
 
         <div
             v-if="menu"
@@ -1204,6 +1225,10 @@ defineExpose({ video, tap, handleKey, pause: () => video.value?.pause() });
     pointer-events: none;
     translate: 0 calc(var(--lift) * (var(--bar-h) + var(--m3p-bottom, 0px)) / -2);
     transition: translate 0.3s var(--ease);
+}
+/* The toolbar is elsewhere: in the picture's very middle, unless what lies over its bottom comes near */
+.hosted .m3p-center {
+    translate: 0 max(40px - 50cqh, min(0px, 50cqh - 48px - var(--m3p-bottom, 0px)));
 }
 .m3p-center > * {
     grid-area: 1 / 1;
@@ -1322,6 +1347,42 @@ defineExpose({ video, tap, handleKey, pause: () => video.value?.pause() });
     opacity: 0;
     translate: 0 12px;
     pointer-events: none;
+}
+/* In the parent's bar: one line, on its surface */
+.m3p-bar.line {
+    --btn: 44px;
+    position: relative;
+    inset: auto;
+    flex-direction: row;
+    align-items: center;
+    width: 100%;
+    padding: 0;
+    border-radius: 0;
+    background: none;
+    backdrop-filter: none;
+    -webkit-backdrop-filter: none;
+    box-shadow: none;
+}
+.line .m3p-seek {
+    --tk: 8px;
+    --gap: 5px;
+    flex: 1;
+    min-width: 0;
+    height: 44px;
+    margin: 0;
+}
+.line .handle {
+    height: 20px;
+}
+.line .m3p-seek.drag .handle {
+    height: 28px;
+}
+.line .m3p-time {
+    padding: 0 10px;
+    color: var(--on-surface);
+}
+.line .bubble {
+    bottom: calc(100% - 2px);
 }
 .m3p-row {
     display: flex;

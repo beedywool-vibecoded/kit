@@ -1361,13 +1361,24 @@ async function pick(n: number) {
     }
     scrubAt.value = null;
 }
-/** How far up a video's toolbar goes to clear the actions: what they lie over of its box */
+// Edge to edge, a video's controls are a line at the top of the bar of actions: one piece, which
+// unfolds for a video and folds back for a photo
+const playerEl = ref<HTMLElement>();
+const deckSpring = (() => {
+    const { duration, easing } = spring('slowEffects');
+    return { '--t-sp': `${reducedMotion() ? 0 : duration}ms`, '--ease-sp': easing };
+})();
+const playerRow = computed(() => Boolean(item.value && item.value.kind !== 'image'));
+/** How much of a video's box the bar and the strip cover (its big play button keeps clear of them) */
 function lift(it: ViewerItem): string {
     const r = ratioOf(it);
     if (!props.edge || fullscreen.value || it.kind === 'image' || detailsBelow()) return '0px';
-    const { w, h } = viewport.value;
+    const { w: vw, h } = viewport.value;
+    // Beside the details (--sheet-w), the picture has the rest of the width
+    const beside = layout.value === 'side' && detailsOpen.value && !fold.value;
+    const w = beside ? vw - 32 - (split.value === null ? Math.min(400, vw * 0.45) : split.value * vw) : vw;
     const gap = r ? Math.max(0, h - w / r) / 2 : 0;
-    return `${Math.round(Math.max(0, (stripOn.value ? 164 : 96) - gap))}px`;
+    return `${Math.round(Math.max(0, (stripOn.value ? 212 : 144) - gap))}px`;
 }
 
 const countText = computed(() => {
@@ -1514,7 +1525,8 @@ const progressValue = computed(() =>
                                     :key="items[n]!.src"
                                     :ref="setPlayer(n)"
                                     class="pic in vid"
-                                    :style="{ '--m3p-bottom': lift(items[n]!) }"
+                                    :style="edge ? { ...darkRoles, '--m3p-bottom': lift(items[n]!) } : undefined"
+                                    :bar-in="edge ? (playerEl ?? null) : undefined"
                                     v-bind="playerProps?.(items[n]!) ?? {}"
                                     :source="sourceOf(items[n]!)"
                                     :poster="items[n]!.poster"
@@ -1617,14 +1629,17 @@ const progressValue = computed(() =>
                     @scrub="scrub"
                     @pick="pick"
                 />
-                <div v-if="$slots.dock" class="dock" role="toolbar" :aria-label="kt('mvActions')">
-                    <slot
-                        name="dock"
-                        :item="item"
-                        :index="shown"
-                        :details-open="detailsOpen"
-                        :toggle-details="toggleDetails"
-                    />
+                <div class="deck" :class="{ playing: playerRow }" :style="deckSpring">
+                    <div ref="playerEl" class="player-row" :inert="!playerRow" />
+                    <div v-if="$slots.dock" class="dock" role="toolbar" :aria-label="kt('mvActions')">
+                        <slot
+                            name="dock"
+                            :item="item"
+                            :index="shown"
+                            :details-open="detailsOpen"
+                            :toggle-details="toggleDetails"
+                        />
+                    </div>
                 </div>
             </div>
         </div>
@@ -2151,7 +2166,7 @@ const progressValue = computed(() =>
 .edge .bar > .icon-btn,
 .edge .acts,
 .edge .pill,
-.edge .dock {
+.edge .deck {
     background: color-mix(in srgb, var(--sc) 96%, transparent);
 }
 .edge .acts {
@@ -2210,6 +2225,31 @@ const progressValue = computed(() =>
     align-self: stretch;
     margin: 0 -16px;
 }
+.deck {
+    width: 100%;
+    max-width: 440px;
+    border-radius: 34px;
+    color: var(--on-stage);
+}
+/* Nothing in it to cut while it folds: what it holds fades in once there is room (the time over the
+   handle rises out of the bar) */
+.player-row {
+    box-sizing: border-box;
+    height: 0;
+    padding: 0 10px 0 8px;
+    opacity: 0;
+    transition:
+        height var(--t-sp) var(--ease-sp),
+        opacity 0.12s var(--ease);
+}
+.playing > .player-row {
+    height: 48px;
+    padding-top: 6px;
+    opacity: 1;
+    transition:
+        height var(--t-sp) var(--ease-sp),
+        opacity 0.2s var(--ease) 0.12s;
+}
 .dock {
     box-sizing: border-box;
     display: flex;
@@ -2217,11 +2257,8 @@ const progressValue = computed(() =>
     justify-content: space-between;
     gap: 4px;
     width: 100%;
-    max-width: 440px;
     height: 68px;
     padding: 0 12px;
-    border-radius: 34px;
-    color: var(--on-stage);
 }
 /* Few actions: together in the middle, not at the two ends */
 .dock:not(:has(> :nth-child(4))) {

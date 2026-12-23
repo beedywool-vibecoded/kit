@@ -214,7 +214,8 @@ do floats over it on dark, nearly solid pieces (the dark roles, whatever the the
 - **Viewer** (`MediaViewer` `edge`): the picture fills the stage. Round back and menu buttons at the
   top, the `title` slot in a pill between them; at the bottom the neighbours (`ViewerStrip`: tap one,
   or slide along them) over the `dock` slot, at most five actions with the main one filled and
-  labelled. A tap hides or shows them all; a swipe up, the info button or `i` opens the details, a
+  labelled. A video's controls are a line at the top of that same bar (time, seek, sound, speed), which
+  unfolds for a video; play and ±10 s stand in the middle of the picture, in the dark roles. A tap hides or shows them all; a swipe up, the info button or `i` opens the details, a
   pull down closes them, then the viewer. On a wide screen the details stay a card on the right.
 - **Editor** (`MediaEditor` `edge`): on a phone the tools are one floating card, the tabs its last row
   with the same gliding pill; in Adjust and Filters a tall picture runs under the card, the dial's
