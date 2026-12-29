@@ -220,6 +220,11 @@ roles, whatever the theme).
 - **Editor** (`MediaEditor`): on a phone the tools are one floating card, the tabs its last row, each with
   its icon and its name; in Adjust and Filters a tall picture runs under the card, the dial's number large
   over it. On a wide screen the tools are a card on the right.
+- **A bar no wider than its actions**: with a few of them (up to three) the bottom bar's surface keeps to
+  them; a video's controls open it to its whole width.
+- **From the tile and back**: the picture scales evenly (never squashed) under a rounded window that opens
+  from the tile's corners, on the `flight` spring; the stage fades in step with it. Pulled down, the picture
+  follows the finger, a little smaller, over the page, and drops into its tile when let go.
 - **Opening and closing**: the page's controls and the viewer's never show at once: the viewer's come once
   the page is dark, and are gone before it shows again.
 

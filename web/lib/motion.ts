@@ -14,6 +14,9 @@ export const SPRINGS = {
     fastEffects: { stiffness: 3800, damping: 1 },
     defaultEffects: { stiffness: 1600, damping: 1 },
     slowEffects: { stiffness: 800, damping: 1 },
+    // A picture growing from its tile to the whole screen and back (MediaViewer): a long way to go, so
+    // slower than a fade, and no overshoot (it would show past the tile's corners)
+    flight: { stiffness: 400, damping: 1 },
 } satisfies Record<string, Spring>;
 
 export type SpringName = keyof typeof SPRINGS;

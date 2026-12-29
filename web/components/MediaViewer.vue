@@ -55,7 +55,7 @@ import M3Player from './M3Player.vue';
 import ViewerStrip from './ViewerStrip.vue';
 import { lockScroll, unlockScroll } from '../lib/scrollLock';
 import { animate, reducedMotion, spring, springAt, type SpringName } from '../lib/motion';
-import { boxOf, contain, cover, findTile, flightFrames, type Box } from '../lib/viewerFlight';
+import { boxOf, contain, cover, findTile, flightFrames, tileRadius, type Box } from '../lib/viewerFlight';
 import { darkRoles } from '../lib/editorTheme';
 import { rubberBand, swipeAxis, swipeDecision } from '../lib/swipe';
 import { useViewerGroups } from '../lib/useViewerGroups';
@@ -321,9 +321,9 @@ type Midway = { p: number; veil: number; controls: number };
 function midFlight(): Midway | null {
     const t = flight?.anims[0]?.currentTime;
     if (!flight?.way || !veil.value || typeof t !== 'number') return null;
-    const { duration } = spring('slowEffects');
+    const { duration } = spring('flight');
     return {
-        p: t >= duration ? 1 : springAt('slowEffects', t),
+        p: t >= duration ? 1 : springAt('flight', t),
         veil: Number(getComputedStyle(veil.value).opacity),
         controls: Math.min(1, Math.max(0, (t / duration - 0.4) / 0.6)),
     };
@@ -353,9 +353,9 @@ function controls(): Element[] {
 const curBox = () => stage.value?.querySelector<HTMLElement>('.slide.cur .box') ?? null;
 /** The progress of the flight's spring at even moments (sampled: the clip and the picture move together) */
 function flightProgress(): number[] {
-    const { duration } = spring('slowEffects');
-    const n = 16;
-    return Array.from({ length: n + 1 }, (_, k) => (k === n ? 1 : springAt('slowEffects', (duration * k) / n)));
+    const { duration } = spring('flight');
+    const n = 24;
+    return Array.from({ length: n + 1 }, (_, k) => (k === n ? 1 : springAt('flight', (duration * k) / n)));
 }
 /** The thumbnail flies from the tile to `to` (opening) or back; the veil, the bar and the body fade with it. */
 function fly(
@@ -375,20 +375,22 @@ function fly(
         top: `${to.y}px`,
         width: `${to.w}px`,
         height: `${to.h}px`,
-        overflow: 'hidden',
         transformOrigin: '0 0',
         // Over the pictures, under the controls: they fade over it, it never rides over them
         zIndex: '0',
         pointerEvents: 'none',
-        willChange: 'transform',
+        willChange: 'transform, clip-path',
     });
-    // The thumbnail, and going back the full picture over it (already there: it stays as sharp as it was).
-    // A thumbnail of another shape (square) covers the place, never stretched
-    const pic = document.createElement('div');
-    Object.assign(pic.style, { position: 'absolute', inset: '0', transformOrigin: '0 0', willChange: 'transform' });
+    // The thumbnail, and the full picture when it is there: over it going back (it stays as sharp as it
+    // was). A thumbnail cropped to another shape (square) keeps the part of the picture it holds, the way
+    // the tile showed it and the viewer shows it on landing, never stretched or enlarged
     const now = item.value;
+    const cropped = Math.abs(tile.naturalWidth / tile.naturalHeight / ratio - 1) > 0.03;
     const srcs = [tile.currentSrc || tile.src];
-    if (!opening && now?.kind === 'image' && loaded.has(now.src)) srcs.push(now.src);
+    if (now?.kind === 'image' && loaded.has(now.src)) {
+        if (opening) srcs.unshift(now.src);
+        else srcs.push(now.src);
+    }
     for (const src of srcs) {
         const img = document.createElement('img');
         img.alt = '';
@@ -399,21 +401,19 @@ function fly(
             width: '100%',
             height: '100%',
             maxWidth: 'none',
-            objectFit: 'cover',
+            objectFit: cropped && src !== now?.src ? 'contain' : 'cover',
         });
         img.style.setProperty('dynamic-range-limit', 'standard');
-        pic.append(img);
+        clone.append(img);
     }
-    clone.append(pic);
     const progress = opening ? flightProgress() : flightProgress().map((p) => from.p * (1 - p));
-    const frames = flightFrames(t, cover(t, ratio), to, progress);
-    const { duration, easing } = spring('slowEffects');
+    const frames = flightFrames(t, cover(t, ratio), to, progress, tileRadius(tile));
+    const { duration, easing } = spring('flight');
     const opts: KeyframeAnimationOptions = { duration, easing: 'linear', fill: 'both' };
     const fade = opening ? [{ opacity: 0 }, { opacity: 1 }] : [{ opacity: from.veil }, { opacity: 0 }];
-    // The controls never mix with the page's own (its bar, its buttons): they come once the page is dark,
-    // and are gone before it shows again
-    const gone = from.controls ? 70 : 0;
-    const veilOpts = { duration: duration - (opening ? 0 : gone), delay: opening ? 0 : gone, easing };
+    // The stage fades in step with the picture. The controls never mix with the page's own (its bar, its
+    // buttons): they come once the page is dark, and are gone before it shows again
+    const veilOpts = { duration, easing };
     // (to and from its own opacity: hidden bars stay hidden)
     const late = (e: Element) => {
         const opacity = Number(getComputedStyle(e).opacity);
@@ -421,7 +421,7 @@ function fly(
             ? [{ opacity: 0 }, { opacity: 0, offset: 0.4 }, { opacity }]
             : [{ opacity: opacity * from.controls }, { opacity: 0 }];
     };
-    const lateOpts = { duration: opening ? duration : gone, easing: 'linear' };
+    const lateOpts = { duration: opening ? duration : 60, easing: 'linear' };
     // A fixed layer at the viewport's origin, clipped at the bar's top edge. The clone turns absolute
     // inside it: its pixel box is unchanged (the layer sits at 0, 0) and it is reliably clipped.
     const clip = barClip();
@@ -440,7 +440,7 @@ function fly(
     }
     d.append(wrap ?? clone);
     tile.style.visibility = 'hidden';
-    const anims = [clone.animate(frames.clip, opts), pic.animate(frames.pic, opts)];
+    const anims = [clone.animate(frames, opts)];
     if (veil.value) anims.push(veil.value.animate(fade, { ...veilOpts, fill: 'both' }));
     if (wrap && clip) {
         // The page's bar gives way as the picture grows: its edge moves with the picture's, so it never cuts it
@@ -507,7 +507,7 @@ async function flyIn(i: number) {
     await nextTick();
     const clone = mine?.clone;
     if (!clone || flight !== mine) return;
-    for (const a of mine!.anims.slice(2)) a.cancel();
+    for (const a of mine!.anims.slice(1)) a.cancel();
     const out = clone.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 120, easing: 'linear', fill: 'both' });
     mine!.anims.push(out);
     out.finished.then(() => flight === mine && stopFlight()).catch(() => undefined);
@@ -524,6 +524,8 @@ function flyOut(was: number, fs: boolean) {
     flying.value = true;
     const it = props.items[was];
     const box = curBox();
+    // Let go of while pulled down: the page shows through already, it goes on from there
+    const at: Midway = { p: 1, veil: pulled.value === null ? 1 : veilAt(pulled.value), controls: 1 };
     const tile = !reducedMotion() && !fs && zoom.s === 1 && box && it ? findTile(it.poster, d, true) : null;
     let done: Promise<unknown>;
     if (back?.tile?.isConnected && back.at) {
@@ -535,7 +537,8 @@ function flyOut(was: number, fs: boolean) {
         // From where it shows now (a pull down moved it), the low or full picture both fill it
         const from = contain(boxOf(box.getBoundingClientRect()), ratio);
         hideCur.value = true;
-        done = fly(tile, from, ratio, false);
+        done = fly(tile, from, ratio, false, at);
+        pullTo(null);
     } else done = fadeViewer(false);
     const mine = flight;
     done.then(
@@ -548,8 +551,8 @@ function finishClose() {
     closingAt.value = null;
     flying.value = false;
     hideCur.value = false;
+    pullTo(null);
     setTrack(0);
-    if (stage.value) stage.value.style.opacity = '';
     const d = el.value;
     if (d?.open) d.close();
     if (locked) unlockScroll(true);
@@ -705,8 +708,30 @@ function catchTrack(): number {
     return x;
 }
 const width = () => (stage.value?.clientWidth ?? window.innerWidth) + GAP;
-function setTrack(x: number, y = 0) {
-    if (track.value) track.value.style.transform = x || y ? `translate3d(${x}px, ${y}px, 0)` : '';
+function setTrack(x: number, y = 0, k = 1) {
+    if (track.value) track.value.style.transform = trackAt(x, y, k);
+}
+const trackAt = (x: number, y: number, k: number) =>
+    x || y || k !== 1 ? `translate3d(${x}px, ${y}px, 0) scale(${k})` : '';
+/** Pulled down: how far (px), null when it isn't. The picture follows the finger, a little smaller, and
+ *  the page shows through under it: letting go drops it back into its tile */
+const pulled = ref<number | null>(null);
+const veilAt = (y: number) => Math.max(0.2, 1 - y / 420);
+const pullScale = (y: number) => Math.max(0.7, 1 - y / 1400);
+let pulledTile: HTMLElement | null = null;
+function pullTo(y: number | null) {
+    if (y !== null && pulled.value === null) {
+        // Its place in the page is empty while the finger holds it
+        pulledTile = el.value ? findTile(item.value?.poster, el.value) : null;
+        if (pulledTile) pulledTile.style.visibility = 'hidden';
+    }
+    if (y === null && pulledTile) {
+        // (a flight back keeps it hidden until it lands)
+        if (flight?.tile !== pulledTile) pulledTile.style.visibility = '';
+        pulledTile = null;
+    }
+    pulled.value = y;
+    if (veil.value) veil.value.style.opacity = y === null ? '' : String(veilAt(y));
 }
 /** Slides to the next (1) or previous (-1) item from where the track is (`from`, px). */
 async function go(d: number, from = 0) {
@@ -802,7 +827,6 @@ function jumpPost(dir: 1 | -1): boolean {
     void (async () => {
         restTrack();
         videoPlayer.value?.pause();
-        if (stage.value) stage.value.style.opacity = '';
         const t = track.value;
         const h = (stage.value?.clientHeight ?? window.innerHeight) * 0.3;
         if (!t || reducedMotion()) {
@@ -851,15 +875,29 @@ function jumpPost(dir: 1 | -1): boolean {
 function settle(fromX: number, fromY = 0) {
     const t = track.value;
     if (!t) return;
-    if (reducedMotion()) return setTrack(0);
-    moving = animate(
+    const y = pulled.value;
+    if (reducedMotion()) {
+        pullTo(null);
+        return setTrack(0);
+    }
+    const back = animate(
         t,
-        [{ transform: `translate3d(${fromX}px, ${fromY}px, 0)` }, { transform: 'translate3d(0, 0, 0)' }],
-        'defaultSpatial',
+        [
+            { transform: `translate3d(${fromX}px, ${fromY}px, 0) scale(${y === null ? 1 : pullScale(y)})` },
+            { transform: 'translate3d(0, 0, 0) scale(1)' },
+        ],
+        y === null ? 'defaultSpatial' : 'flight',
         { fill: 'none' }
     );
+    moving = back;
     setTrack(0);
-    if (stage.value) stage.value.style.opacity = '';
+    if (y === null || !veil.value) return;
+    // Pulled down and let go too soon: the stage closes over the page again, then the bars come back
+    const dark = animate(veil.value, [{ opacity: veilAt(y) }, { opacity: 1 }], 'flight', { fill: 'none' });
+    dark.finished.then(
+        () => pulled.value === y && pullTo(null),
+        () => undefined
+    );
 }
 
 function onKey(e: KeyboardEvent) {
@@ -1308,7 +1346,7 @@ function down(e: PointerEvent) {
             zx: zoom.x,
             zy: zoom.y,
         };
-        if (drag?.axis === 'x' || drag?.base) settle(0);
+        if (drag?.axis || drag?.base) settle(0, pulled.value ?? 0);
         drag = null;
         return;
     }
@@ -1384,12 +1422,14 @@ function move(e: PointerEvent) {
         setTrack(x);
         if (grouped.value) dotsDrag.value = -x / width();
         if (grouped.value) setPull(toward, hinting ? Math.abs(dx) / (width() * 0.25) : null);
-    } else if (d.axis === 'y' && dy < 0 && canPullUp()) {
+    } else if (d.axis === 'y' && dy < 0 && pulled.value === null && canPullUp()) {
         // Up: it brings the details
         setTrack(d.base, rubberBand(dy, 260));
-    } else if (d.axis === 'y' && dy > 0) {
-        setTrack(d.base, dy * 0.6);
-        if (stage.value) stage.value.style.opacity = String(Math.max(0.4, 1 - dy / 600));
+    } else if (d.axis === 'y' && (dy > 0 || pulled.value !== null)) {
+        // Down: the picture comes along with the finger
+        const y = Math.max(0, dy);
+        setTrack(d.base + dx, y, pullScale(y));
+        pullTo(y);
     }
 }
 /** A swipe up has details to bring */
@@ -1422,7 +1462,7 @@ function up(e: PointerEvent) {
     if (!moved && d.onPlayer && videoPlayer.value) return videoPlayer.value.tap(e);
     if (!moved) return tap(e);
     if (zoom.s > 1 || e.pointerType === 'mouse') return;
-    if (d.axis === 'y' && dy < 0 && canPullUp()) {
+    if (d.axis === 'y' && dy < 0 && pulled.value === null && canPullUp()) {
         settle(d.base, rubberBand(dy, 260));
         if (Math.abs(dy) > 60 || Math.abs(d.vy) > 0.4) void showDetails(true);
         return;
@@ -1448,7 +1488,7 @@ function up(e: PointerEvent) {
     if (result === 'next') void go(1, tx);
     else if (result === 'prev') void go(-1, tx);
     else if (result === 'close') close();
-    else settle(tx, d.axis === 'y' && dy > 0 ? dy * 0.6 : 0);
+    else settle(pulled.value !== null ? d.base + dx : tx, pulled.value ?? 0);
 }
 function cancel(e: PointerEvent) {
     pointers.delete(e.pointerId);
@@ -1457,7 +1497,7 @@ function cancel(e: PointerEvent) {
         setPull(1, null);
         letGoHint();
     }
-    if (drag) settle(0);
+    if (drag) settle(pulled.value !== null ? e.clientX - drag.x : 0, pulled.value ?? 0);
     drag = null;
     dotsDrag.value = null;
 }
@@ -1562,6 +1602,22 @@ async function pick(n: number) {
     }
     scrubAt.value = null;
 }
+/** The width its actions take: the bar's surface keeps to it when they are few (a video's controls
+ *  need the whole of it) */
+const dockEl = ref<HTMLElement>();
+const dockW = ref<number | null>(null);
+const dockSize = new ResizeObserver(() => (dockW.value = dockEl.value?.offsetWidth ?? null));
+watch(
+    dockEl,
+    (e, was) => {
+        if (was) dockSize.unobserve(was);
+        // Read at once: the bar never shows at another width first
+        dockW.value = e?.offsetWidth ?? null;
+        if (e) dockSize.observe(e);
+    },
+    { flush: 'post' }
+);
+onBeforeUnmount(() => dockSize.disconnect());
 // A video's controls are a line at the top of the bar of actions: one piece, which
 // unfolds for a video and folds back for a photo
 const playerEl = ref<HTMLElement>();
@@ -1634,6 +1690,7 @@ const progressValue = computed(() =>
             'fold-x': fold?.dir === 'x',
             'fold-y': fold?.dir === 'y',
             flying,
+            pulling: pulled !== null,
             open: detailsOn,
         }"
         :style="{ '--mv-floor': `${floorH + 16}px` }"
@@ -1874,10 +1931,10 @@ const progressValue = computed(() =>
                 <div
                     class="deck"
                     :class="{ playing: playerRow, hollow: !playerRow && (wide || !dockOn) }"
-                    :style="deckSpring"
+                    :style="{ ...deckSpring, '--dock-w': dockW ? `${dockW}px` : '100%' }"
                 >
                     <div ref="playerEl" class="player-row" :inert="!playerRow" />
-                    <div v-if="!wide && dockOn" class="dock" role="toolbar" :aria-label="kt('mvActions')">
+                    <div v-if="!wide && dockOn" ref="dockEl" class="dock" role="toolbar" :aria-label="kt('mvActions')">
                         <slot
                             name="dock"
                             :item="item"
@@ -1979,11 +2036,24 @@ const progressValue = computed(() =>
     background: var(--stage);
 }
 /* Flying from or to a tile: the page shows through while the veil (the stage's colour) fades */
-.viewer.flying {
+.viewer.flying,
+.viewer.pulling {
     background: transparent;
 }
-.viewer.flying::backdrop {
+.viewer.flying::backdrop,
+.viewer.pulling::backdrop {
     background: transparent;
+}
+/* Pulled down, or on its way to a tile: the picture alone, over the page */
+.viewer.flying .slide:not(.cur),
+.viewer.pulling .slide:not(.cur) {
+    visibility: hidden;
+}
+.pulling .bar,
+.pulling .floor,
+.pulling .nav,
+.pulling .sheet {
+    opacity: 0;
 }
 .veil {
     position: fixed;
@@ -2035,7 +2105,7 @@ const progressValue = computed(() =>
 .acts,
 .pill,
 .foot,
-.deck {
+.deck::before {
     background: color-mix(in srgb, var(--sc) 96%, transparent);
 }
 .acts {
@@ -2519,20 +2589,48 @@ const progressValue = computed(() =>
     opacity: 0;
 }
 .deck {
+    position: relative;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
     width: 100%;
     max-width: 440px;
-    border-radius: 34px;
     color: var(--on-stage);
+}
+.floor > .deck {
+    pointer-events: none;
+}
+.deck > * {
+    position: relative;
+    pointer-events: auto;
+}
+.floor[inert] .deck > * {
+    pointer-events: none;
+}
+/* Its surface: as wide as the actions, the whole width with a video's controls. Only this window over it
+   moves between the two, so nothing on it does */
+.deck::before {
+    content: '';
+    position: absolute;
+    inset: 0;
+    clip-path: inset(0 calc((100% - var(--dock-w)) / 2) round 34px);
+    transition: clip-path var(--t-sp) var(--ease-sp);
+}
+.deck.playing::before {
+    clip-path: inset(0 0 round 34px);
 }
 /* Nothing in it (a photo on a wide screen): no room kept for it */
 .deck.hollow {
     margin-top: -12px;
-    background: none;
+}
+.deck.hollow::before {
+    display: none;
 }
 /* Nothing in it to cut while it folds: what it holds fades in once there is room (the time over the
    handle rises out of the bar) */
 .player-row {
     box-sizing: border-box;
+    width: 100%;
     height: 0;
     padding: 0 10px 0 8px;
     opacity: 0;
@@ -2571,10 +2669,11 @@ const progressValue = computed(() =>
     height: 68px;
     padding: 0 12px;
 }
-/* Few actions: together in the middle, not at the two ends */
+/* Few actions: together in the middle, in a bar no wider than them */
 .floor .dock:not(:has(> :nth-child(4))) {
     justify-content: center;
     gap: 16px;
+    width: auto;
 }
 .dock :deep(.icon-btn) {
     color: var(--on-stage);
